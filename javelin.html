@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060d">
+<meta name="color-scheme" content="dark">
+<title>Javelin Lab · Release Speed &amp; Distance</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%236fe7ff'/%3E%3Cstop offset='1' stop-color='%23b48cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2308101f'/%3E%3Cpath d='M12 52 L50 14' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M54 10 L41 15 L49 23 Z' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   Javelin Lab: design tokens
+   ============================================================ */
+:root{
+  --bg:#04060d;
+  --surface:#0b1020;
+  --ink:#f3f6ff;
+  --ink-2:rgba(226,233,255,.68);
+  --ink-3:rgba(226,233,255,.44);
+  --ink-4:rgba(226,233,255,.22);
+  --cyan:#6fe7ff;
+  --blue:#6d8dff;
+  --violet:#b48cff;
+  --warm:#ffb36b;
+  --good:#5ee6a8;
+  --warn:#ffcf5c;
+  --bad:#ff7a8a;
+  --grid:rgba(255,255,255,.08);
+  --r-xl:30px; --r-lg:24px; --r-md:18px; --r-sm:12px;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --out:cubic-bezier(.22,1,.36,1);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+  font-family:var(--font);font-size:16px;line-height:1.5;letter-spacing:-.006em;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  overflow-x:hidden;
+}
+button,input,select{font:inherit;color:inherit}
+/* scroll-edge fades under the floating bars */
+body::before,body::after{content:"";position:fixed;left:0;right:0;z-index:35;pointer-events:none}
+body::before{top:0;height:86px;background:linear-gradient(180deg,rgba(4,6,13,.92) 0%,rgba(4,6,13,.6) 45%,rgba(4,6,13,0) 100%)}
+body::after{bottom:0;height:120px;background:linear-gradient(0deg,rgba(4,6,13,.85) 0%,rgba(4,6,13,.45) 50%,rgba(4,6,13,0) 100%)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:10px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ============================================================
+   Ambient background: aurora + grain
+   ============================================================ */
+.aurora{position:fixed;inset:-20vmax;z-index:-2;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(60vmax 40vmax at 50% 120%, rgba(40,70,160,.35), transparent 60%),
+    radial-gradient(50vmax 30vmax at 10% -10%, rgba(30,120,170,.25), transparent 60%),
+    var(--bg);}
+.aurora i{position:absolute;display:block;border-radius:50%;will-change:transform;mix-blend-mode:screen;opacity:.9}
+.aurora .b1{width:62vmax;height:62vmax;left:2vmax;top:4vmax;background:radial-gradient(circle at 50% 50%, rgba(64,214,255,.55), rgba(64,214,255,0) 62%);animation:drift1 26s ease-in-out infinite alternate}
+.aurora .b2{width:58vmax;height:58vmax;right:-2vmax;top:10vmax;background:radial-gradient(circle at 50% 50%, rgba(146,98,255,.55), rgba(146,98,255,0) 62%);animation:drift2 31s ease-in-out infinite alternate}
+.aurora .b3{width:52vmax;height:52vmax;left:28vmax;bottom:-6vmax;background:radial-gradient(circle at 50% 50%, rgba(255,140,90,.32), rgba(255,140,90,0) 62%);animation:drift3 36s ease-in-out infinite alternate}
+.aurora .b4{width:40vmax;height:40vmax;left:-6vmax;bottom:8vmax;background:radial-gradient(circle at 50% 50%, rgba(80,120,255,.45), rgba(80,120,255,0) 62%);animation:drift4 29s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate3d(18vmax,10vmax,0) scale(1.15)}}
+@keyframes drift2{to{transform:translate3d(-16vmax,14vmax,0) scale(.9)}}
+@keyframes drift3{to{transform:translate3d(-14vmax,-12vmax,0) scale(1.2)}}
+@keyframes drift4{to{transform:translate3d(20vmax,-8vmax,0) scale(1.1)}}
+body.busy .aurora i{animation-play-state:paused}
+.grain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){.aurora i{animation:none}*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* ============================================================
+   Liquid Glass material
+   ============================================================ */
+.glass{
+  position:relative;isolation:isolate;border-radius:var(--r-xl);
+  background:linear-gradient(155deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.05) 36%,rgba(255,255,255,.03) 64%,rgba(255,255,255,.07) 100%);
+  -webkit-backdrop-filter:blur(26px) saturate(185%);
+  backdrop-filter:blur(26px) saturate(185%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.26),
+    inset 0 -1px 0 rgba(255,255,255,.05),
+    inset 0 0 24px rgba(255,255,255,.03),
+    0 1px 1px rgba(0,0,0,.25),
+    0 28px 70px -28px rgba(0,0,0,.75);
+}
+.glass::before{ /* rim light */
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:-1;
+  background:linear-gradient(150deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 20%,rgba(255,255,255,0) 42%,rgba(255,255,255,0) 62%,rgba(255,255,255,.16) 84%,rgba(255,255,255,.42));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.glass::after{ /* specular sheen that follows the pointer */
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(520px circle at var(--mx,25%) var(--my,-30%),rgba(255,255,255,.11),rgba(255,255,255,0) 52%);
+}
+.glass.tint-warm{background:linear-gradient(155deg,rgba(255,190,130,.16) 0%,rgba(255,255,255,.05) 40%,rgba(255,255,255,.03) 64%,rgba(255,160,110,.08) 100%)}
+.glass.tint-cyan{background:linear-gradient(155deg,rgba(120,230,255,.16) 0%,rgba(255,255,255,.05) 40%,rgba(255,255,255,.03) 64%,rgba(120,150,255,.09) 100%)}
+
+/* ============================================================
+   Controls
+   ============================================================ */
+.btn{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;
+  padding:.78rem 1.25rem;border-radius:999px;font-weight:620;font-size:.95rem;letter-spacing:-.01em;white-space:nowrap;
+  transition:transform .45s var(--spring),background .25s,box-shadow .25s,opacity .2s;-webkit-tap-highlight-color:transparent;user-select:none}
+.btn:active{transform:scale(.95)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px;flex:none}
+.btn-glass{color:var(--ink);background:rgba(255,255,255,.085);
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.11),0 8px 24px -14px rgba(0,0,0,.7)}
+.btn-glass:hover{background:rgba(255,255,255,.14)}
+.btn-ghost{background:transparent;color:var(--ink-2);padding:.55rem .8rem}
+.btn-ghost:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.btn-primary{position:relative;overflow:hidden;color:#06101f;font-weight:700;
+  background:linear-gradient(135deg,#86f2ff 0%,#6f93ff 52%,#bb90ff 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 8px rgba(30,40,110,.28),0 0 0 1px rgba(255,255,255,.22),0 14px 34px -10px rgba(110,140,255,.7)}
+.btn-primary::after{content:"";position:absolute;inset:-40% auto -40% -60%;width:40%;transform:skewX(-20deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transition:left .9s var(--out)}
+.btn-primary:hover::after{left:130%}
+.btn-primary:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 8px rgba(30,40,110,.28),0 0 0 1px rgba(255,255,255,.3),0 18px 44px -10px rgba(120,150,255,.85)}
+.btn-lg{padding:1rem 1.6rem;font-size:1.05rem}
+.btn-block{width:100%}
+.icon-btn{appearance:none;border:0;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--ink);
+  background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(255,255,255,.1);
+  transition:transform .4s var(--spring),background .2s}
+.icon-btn:hover{background:rgba(255,255,255,.15)}
+.icon-btn:active{transform:scale(.9)}
+.icon-btn svg{width:18px;height:18px}
+.icon-btn.big{width:52px;height:52px}
+.icon-btn.big svg{width:22px;height:22px}
+
+.seg{display:inline-flex;position:relative;padding:4px;border-radius:999px;background:rgba(0,0,0,.22);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.07)}
+.seg button{position:relative;z-index:1;appearance:none;border:0;background:none;color:var(--ink-3);cursor:pointer;
+  padding:.46rem .85rem;border-radius:999px;font-weight:620;font-size:.84rem;line-height:1.1;white-space:nowrap;transition:color .3s;-webkit-tap-highlight-color:transparent}
+.seg button:hover{color:var(--ink-2)}
+.seg button[aria-pressed="true"]{color:var(--ink)}
+.seg .thumb{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.09));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.14),0 6px 16px -6px rgba(0,0,0,.6);
+  transition:transform .55s var(--spring),width .55s var(--spring)}
+.seg.full{display:flex;width:100%}
+.seg.full button{flex:1}
+
+.field{display:flex;flex-direction:column;gap:.5rem}
+.field>label,.field .lbl{font-size:.78rem;font-weight:650;color:var(--ink-3);text-transform:uppercase;letter-spacing:.08em}
+.field .row{display:flex;gap:.5rem;align-items:center}
+.input{width:100%;appearance:none;border:0;border-radius:14px;padding:.72rem .9rem;background:rgba(0,0,0,.25);color:var(--ink);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08);font-variant-numeric:tabular-nums;font-weight:600;transition:box-shadow .2s}
+.input:focus{outline:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.45),inset 0 0 0 1px rgba(111,231,255,.55),0 0 0 4px rgba(111,231,255,.12)}
+.input-wrap{position:relative;flex:1}
+.input-wrap .suffix{position:absolute;right:.9rem;top:50%;transform:translateY(-50%);color:var(--ink-3);font-size:.85rem;font-weight:600;pointer-events:none}
+.input-wrap .input{padding-right:2.6rem}
+select.input{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%23aab' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .9rem center;padding-right:2.2rem}
+select.input option{background:#101626;color:var(--ink)}
+input[type=number]::-webkit-inner-spin-button{opacity:.3}
+
+.chip{display:inline-flex;align-items:center;gap:.4rem;padding:.34rem .7rem;border-radius:999px;font-size:.78rem;font-weight:620;color:var(--ink-2);
+  background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.chip.good .dot{background:var(--good);box-shadow:0 0 10px var(--good)}
+.chip.warn .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+.chip svg{width:14px;height:14px}
+
+/* ============================================================
+   Layout: top bar, views, tab bar
+   ============================================================ */
+.topbar,.tabbar{background:linear-gradient(155deg,rgba(52,62,100,.5) 0%,rgba(16,20,38,.62) 55%,rgba(30,36,64,.58) 100%);-webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%)}
+.topbar{position:sticky;top:12px;z-index:40;margin:12px auto 0;width:min(1180px,calc(100% - 24px));
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.55rem .6rem .55rem .9rem;border-radius:999px}
+.brand{display:flex;align-items:center;gap:.65rem;text-decoration:none;color:var(--ink)}
+.logo{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(145deg,rgba(111,231,255,.25),rgba(180,140,255,.18));box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.12)}
+.logo svg{width:22px;height:22px}
+.brand-name{font-weight:720;letter-spacing:-.02em;font-size:1.05rem}
+.brand-name b{font-weight:720;background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent;margin-left:.2rem}
+.top-actions{display:flex;align-items:center;gap:.6rem}
+@media (max-width:560px){#calibChip{display:none}.brand-name{font-size:.98rem}}
+
+main{width:min(1180px,calc(100% - 28px));margin:0 auto;padding:22px 0 calc(130px + var(--safe-b))}
+.view{display:none}
+.view.active{display:block;animation:viewIn .7s var(--out)}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.995);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+
+.tabbar{position:fixed;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);z-index:50;display:flex;gap:2px;padding:6px;border-radius:999px}
+.tabbar button{position:relative;z-index:1;appearance:none;border:0;background:none;cursor:pointer;color:var(--ink-3);
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:.5rem 1.05rem .45rem;border-radius:999px;min-width:78px;
+  font-size:.7rem;font-weight:650;letter-spacing:.01em;transition:color .3s;-webkit-tap-highlight-color:transparent}
+.tabbar button svg{width:22px;height:22px;transition:transform .5s var(--spring)}
+.tabbar button[aria-selected="true"]{color:var(--ink)}
+.tabbar button[aria-selected="true"] svg{transform:translateY(-1px) scale(1.08)}
+.tabbar .lens{position:absolute;z-index:0;top:6px;bottom:6px;left:0;width:0;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.12),0 8px 22px -8px rgba(0,0,0,.6);
+  transition:transform .6s var(--spring),width .6s var(--spring)}
+@media (max-width:420px){.tabbar button{min-width:68px;padding:.5rem .7rem .45rem}}
+
+/* ============================================================
+   Hero + dropzone
+   ============================================================ */
+.hero{text-align:center;padding:42px 8px 26px}
+.eyebrow{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .85rem;border-radius:999px;font-size:.8rem;font-weight:650;color:var(--ink-2);
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.18)}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 12px var(--good);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.hero h1{margin:.9rem auto .7rem;font-size:clamp(2.5rem,7.2vw,5rem);line-height:1.0;letter-spacing:-.05em;font-weight:760;max-width:14ch}
+.grad{background:linear-gradient(100deg,#ffffff 0%,#bfefff 30%,#8fa8ff 60%,#d2b4ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad-warm{background:linear-gradient(100deg,#fff3e2 0%,#ffc48a 45%,#ff8f7a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0 auto;max-width:600px;color:var(--ink-2);font-size:clamp(1rem,2.2vw,1.15rem)}
+.hero-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:1.3rem}
+
+.dropzone{display:block;cursor:pointer;padding:clamp(28px,6vw,64px) 24px;text-align:center;transition:transform .5s var(--spring)}
+.dropzone:hover{transform:translateY(-2px)}
+.dropzone.drag{transform:scale(1.01)}
+.dropzone.drag .dz-ring{opacity:1}
+.dz-ring{position:absolute;inset:10px;border-radius:calc(var(--r-xl) - 8px);border:1.5px dashed rgba(255,255,255,.22);pointer-events:none;opacity:.7;transition:opacity .3s}
+.dz-orb{width:92px;height:92px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(255,255,255,.08) 40%,rgba(120,160,255,.15) 70%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -8px 18px rgba(80,120,255,.35),0 20px 40px -14px rgba(110,150,255,.7)}
+.dz-orb svg{width:38px;height:38px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.dz-orb::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid rgba(140,200,255,.35);animation:ripple 2.8s var(--out) infinite}
+@keyframes ripple{from{transform:scale(.85);opacity:.9}to{transform:scale(1.35);opacity:0}}
+.dz-title{font-size:clamp(1.3rem,3vw,1.7rem);font-weight:720;letter-spacing:-.03em}
+.dz-sub{color:var(--ink-2);margin:.35rem 0 1.3rem}
+.dz-tips{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:1.4rem}
+
+.banner{display:flex;align-items:center;gap:.9rem;padding:1rem 1.1rem;margin-bottom:16px;border-radius:var(--r-lg)}
+.banner .bi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(255,179,107,.18);color:var(--warm);box-shadow:inset 0 0 0 1px rgba(255,179,107,.3)}
+.banner .bi svg{width:20px;height:20px}
+.banner b{display:block}
+.banner span{color:var(--ink-2);font-size:.9rem}
+.banner .btn{margin-left:auto}
+
+/* ============================================================
+   Workspace
+   ============================================================ */
+.workspace{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media (max-width:960px){.workspace{grid-template-columns:1fr}}
+.stage{padding:14px;border-radius:var(--r-xl)}
+.stage-head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:2px 4px 12px}
+.stage-head .name{font-weight:680;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(42ch,60vw)}
+.stage-head .sp{flex:1}
+.video-wrap{position:relative;border-radius:20px;overflow:hidden;background:#000;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 20px 50px -24px rgba(0,0,0,.9)}
+.video-wrap video{display:block;width:100%;max-height:64vh;background:#000;object-fit:contain}
+.video-wrap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.video-wrap.picking canvas{pointer-events:auto;cursor:crosshair}
+.scan{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(4,6,13,.25),rgba(4,6,13,.55));}
+.scan::before{content:"";position:absolute;left:0;right:0;height:38%;top:-38%;
+  background:linear-gradient(180deg,rgba(111,231,255,0),rgba(111,231,255,.16) 70%,rgba(111,231,255,.55) 99%,rgba(111,231,255,0));animation:sweep 2.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes sweep{to{top:100%}}
+.scan-card{position:relative;display:flex;align-items:center;gap:1rem;padding:1rem 1.2rem 1rem 1rem;border-radius:22px;min-width:min(340px,86%)}
+.ring{width:64px;height:64px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .trk{stroke:rgba(255,255,255,.12)}
+.ring .val{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dashoffset .35s var(--out)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:720;font-size:.95rem;font-variant-numeric:tabular-nums}
+.scan-text b{display:block;font-size:1rem;letter-spacing:-.01em}
+.scan-text span{display:block;color:var(--ink-2);font-size:.85rem}
+.scan-card .btn{margin-left:auto;padding:.5rem .85rem;font-size:.82rem}
+.pick-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:.5rem .9rem;border-radius:999px;font-size:.85rem;font-weight:600;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+
+.transport{display:flex;align-items:center;gap:.5rem;padding:14px 4px 6px;flex-wrap:wrap}
+.time{font-family:var(--mono);font-size:.85rem;color:var(--ink-2);padding:0 .4rem;font-variant-numeric:tabular-nums}
+.time b{color:var(--ink);font-weight:600}
+.transport .sp{flex:1}
+.timeline{position:relative;height:46px;margin:6px 4px 0;touch-action:none;cursor:pointer}
+.tl-track{position:absolute;left:0;right:0;top:50%;height:8px;transform:translateY(-50%);border-radius:99px;background:rgba(255,255,255,.08);box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.tl-range{position:absolute;top:50%;height:8px;transform:translateY(-50%);border-radius:99px;background:linear-gradient(90deg,rgba(111,231,255,.55),rgba(150,140,255,.55))}
+.tl-fine{position:absolute;top:50%;height:16px;transform:translateY(-50%);border-radius:6px;background:rgba(255,179,107,.18);box-shadow:inset 0 0 0 1px rgba(255,179,107,.45)}
+.tl-handle{position:absolute;top:50%;width:22px;height:34px;transform:translate(-50%,-50%);border-radius:10px;cursor:ew-resize;touch-action:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.2));box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 14px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.3);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:3}
+.tl-handle::after{content:"";position:absolute;left:50%;top:9px;bottom:9px;width:2px;transform:translateX(-50%);border-radius:2px;background:rgba(10,20,40,.5)}
+.tl-play{position:absolute;top:4px;bottom:4px;width:2px;transform:translateX(-1px);background:#fff;border-radius:2px;box-shadow:0 0 10px rgba(255,255,255,.8);z-index:2;pointer-events:none}
+.tl-play::before{content:"";position:absolute;top:-4px;left:50%;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);background:#fff}
+.tl-rel{position:absolute;top:50%;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);background:var(--warm);border-radius:3px;box-shadow:0 0 0 2px var(--surface),0 0 14px var(--warm);z-index:2;pointer-events:none}
+.tl-labels{display:flex;justify-content:space-between;padding:2px 6px 4px;font-size:.75rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+
+.setup{padding:20px;display:flex;flex-direction:column;gap:18px}
+.setup h3{margin:0;font-size:1.15rem;letter-spacing:-.02em}
+.setup .sub{color:var(--ink-3);font-size:.85rem;margin-top:-12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{color:var(--ink-3);font-size:.8rem;line-height:1.4}
+.adv{border-radius:16px;background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.adv summary{cursor:pointer;list-style:none;padding:.8rem 1rem;font-weight:650;font-size:.9rem;color:var(--ink-2);display:flex;align-items:center;gap:.5rem}
+.adv summary::-webkit-details-marker{display:none}
+.adv summary svg{width:16px;height:16px;transition:transform .4s var(--spring);margin-left:auto}
+.adv[open] summary svg{transform:rotate(180deg)}
+.adv .adv-body{padding:.2rem 1rem 1rem;display:flex;flex-direction:column;gap:16px}
+.manual{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:18px;background:rgba(255,179,107,.06);box-shadow:inset 0 0 0 1px rgba(255,179,107,.22)}
+.manual h4{margin:0;font-size:.95rem;display:flex;align-items:center;gap:.5rem}
+.manual ol{margin:0;padding-left:1.1rem;color:var(--ink-2);font-size:.85rem}
+.manual ol li{margin:.2rem 0}
+.mpts{display:flex;flex-wrap:wrap;gap:.35rem}
+.mpts .chip{font-family:var(--mono);font-size:.72rem}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent)}
+
+/* ============================================================
+   Results
+   ============================================================ */
+.results{margin-top:26px;display:flex;flex-direction:column;gap:18px}
+.results-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding:6px 4px 0}
+.results-head h2{margin:0 .4rem 0 0;font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-.035em}
+.warnings{display:flex;flex-direction:column;gap:8px}
+.warn-row{display:flex;gap:.7rem;align-items:flex-start;padding:.75rem 1rem;border-radius:16px;background:rgba(255,207,92,.08);box-shadow:inset 0 0 0 1px rgba(255,207,92,.25);color:var(--ink);font-size:.9rem}
+.warn-row svg{width:18px;height:18px;flex:none;color:var(--warn);margin-top:2px}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.metric{padding:22px 22px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.metric.hero-m{grid-column:span 3;padding:26px 26px 22px}
+.metric.small{grid-column:span 2}
+@media (max-width:900px){.metric.hero-m{grid-column:span 6}.metric.small{grid-column:span 2}}
+@media (max-width:620px){.metrics{grid-template-columns:repeat(2,1fr);gap:12px}.metric.hero-m{grid-column:span 2}.metric.small{grid-column:span 1}.metric.small:last-child{grid-column:span 2}}
+.m-label{display:flex;align-items:center;gap:.5rem;font-size:.78rem;font-weight:680;color:var(--ink-3);text-transform:uppercase;letter-spacing:.09em}
+.m-label svg{width:16px;height:16px}
+.m-value{display:flex;align-items:baseline;gap:.45rem;margin-top:.15rem;white-space:nowrap}
+.m-value .num{font-size:clamp(3.2rem,8vw,5.6rem);font-weight:760;letter-spacing:-.055em;line-height:.95;font-variant-numeric:tabular-nums}
+.metric.small .m-value .num{font-size:clamp(2rem,4.6vw,2.8rem);letter-spacing:-.045em}
+.m-value .unit{font-size:clamp(1rem,2vw,1.35rem);font-weight:650;color:var(--ink-2);letter-spacing:-.02em}
+.m-value .unit.deg{margin-left:-.4rem;font-size:clamp(1.6rem,3.4vw,2.2rem);color:var(--ink);align-self:flex-start;margin-top:.1rem}
+.m-sub{color:var(--ink-2);font-size:.95rem;font-variant-numeric:tabular-nums}
+.m-foot{margin-top:auto;padding-top:.6rem;color:var(--ink-3);font-size:.8rem;line-height:1.4}
+.rangebar{position:relative;height:8px;margin:.9rem 0 .3rem;border-radius:99px;background:rgba(255,255,255,.08)}
+.rangebar .rb-fill{position:absolute;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,rgba(255,179,107,.25),rgba(255,179,107,.75),rgba(255,179,107,.25))}
+.rangebar .rb-mark{position:absolute;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,179,107,.8),0 0 16px rgba(255,179,107,.8)}
+.rb-labels{display:flex;justify-content:space-between;color:var(--ink-3);font-size:.78rem;font-variant-numeric:tabular-nums}
+.conf-wrap{display:flex;align-items:center;gap:14px;margin-top:.2rem}
+.conf-ring{width:74px;height:74px;flex:none;position:relative}
+.conf-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.conf-ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:740;font-size:1.25rem;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.gauge{width:100%;max-width:200px;height:auto;margin-top:.4rem}
+
+.card{padding:22px}
+.card-h{display:flex;align-items:center;gap:.6rem;margin-bottom:14px;flex-wrap:wrap}
+.card-h h3{margin:0;font-size:1.08rem;letter-spacing:-.02em}
+.card-h .sp{flex:1}
+.card-h .note{color:var(--ink-3);font-size:.82rem}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.flight-svg{width:100%;height:auto;display:block;overflow:visible}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;z-index:5;padding:.5rem .7rem;border-radius:12px;font-size:.8rem;white-space:nowrap;
+  background:rgba(14,18,32,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 30px -10px rgba(0,0,0,.8);
+  transform:translate(-50%,calc(-100% - 12px));opacity:0;transition:opacity .15s}
+.tip.on{opacity:1}
+.tip b{display:block;font-size:.98rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tip span{color:var(--ink-2)}
+.tip .key{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--cyan);vertical-align:middle;margin-right:6px}
+
+.insights{display:flex;flex-direction:column;gap:14px}
+.ins{display:flex;gap:.8rem;align-items:flex-start}
+.ins .ii{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.ins .ii svg{width:18px;height:18px;color:var(--cyan)}
+.ins b{display:block;font-size:.95rem;letter-spacing:-.01em}
+.ins span{color:var(--ink-2);font-size:.86rem;line-height:1.45;display:block}
+.ladder{margin:-4px 0 4px}
+.ladder-bar{position:relative;display:flex;height:10px;border-radius:99px;overflow:hidden;gap:2px}
+.ladder-bar i{flex:1;display:block}
+.ladder-bar i:nth-child(1){background:rgba(111,231,255,.18)}
+.ladder-bar i:nth-child(2){background:rgba(111,231,255,.32)}
+.ladder-bar i:nth-child(3){background:rgba(111,231,255,.48)}
+.ladder-bar i:nth-child(4){background:rgba(111,231,255,.66)}
+.ladder-bar i:nth-child(5){background:rgba(111,231,255,.9)}
+.ladder-wrap{position:relative;padding-top:4px}
+.ladder-mark{position:absolute;top:-1px;width:4px;height:20px;border-radius:3px;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 2px var(--surface),0 0 14px rgba(255,255,255,.8);transition:left 1s var(--out)}
+.ladder-labels{display:flex;margin-top:.5rem;font-size:.68rem;color:var(--ink-3);text-align:center}
+.ladder-labels span{flex:1}
+
+.calib-add{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.calib-add .ca-text{flex:1 1 260px}
+.calib-add .ca-text b{font-size:1.08rem;letter-spacing:-.02em;display:block}
+.calib-add .ca-text span{color:var(--ink-2);font-size:.9rem}
+.calib-add .ca-form{display:flex;gap:.6rem;flex:1 1 320px}
+.calib-add.pulse{animation:glow 1.6s ease-in-out 3}
+@keyframes glow{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 0 0 2px rgba(255,179,107,.55),0 0 50px -6px rgba(255,179,107,.6)}}
+
+/* ============================================================
+   Calibration, history, guide
+   ============================================================ */
+.page-head{padding:34px 4px 22px}
+.page-head h2{margin:0;font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.045em;line-height:1.02}
+.page-head p{margin:.6rem 0 0;color:var(--ink-2);max-width:640px}
+.cal-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px}
+@media (max-width:900px){.cal-grid{grid-template-columns:1fr}}
+.model-card{padding:24px;display:flex;flex-direction:column;gap:18px}
+.model-top{display:flex;align-items:center;gap:18px}
+.model-ring{width:120px;height:120px;flex:none;position:relative}
+.model-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.model-ring .pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.model-ring .pct b{font-size:2rem;font-weight:760;letter-spacing:-.04em;line-height:1}
+.model-ring .pct span{font-size:.72rem;color:var(--ink-3);font-weight:650;text-transform:uppercase;letter-spacing:.08em}
+.model-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:12px 14px;border-radius:16px;background:rgba(0,0,0,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.stat .k{font-size:.72rem;color:var(--ink-3);font-weight:650;text-transform:uppercase;letter-spacing:.08em}
+.stat .v{font-size:1.35rem;font-weight:720;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat .s{font-size:.78rem;color:var(--ink-3)}
+.list{display:flex;flex-direction:column;gap:10px}
+.row-item{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 12px 10px 10px;border-radius:20px;
+  background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);transition:background .2s}
+.row-item:hover{background:rgba(255,255,255,.07)}
+.thumbimg{width:76px;height:50px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.06);display:block}
+div.thumbimg{display:grid;place-items:center;color:var(--ink-3);background:linear-gradient(145deg,rgba(111,231,255,.12),rgba(180,140,255,.1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+div.thumbimg svg{width:22px;height:22px}
+.ri-main{min-width:0}
+.ri-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+.ri-main .meta{display:flex;flex-wrap:wrap;gap:.25rem .9rem;color:var(--ink-2);font-size:.82rem;font-variant-numeric:tabular-nums}
+.ri-main .meta i{font-style:normal;color:var(--ink-3)}
+.ri-side{display:flex;align-items:center;gap:.6rem}
+.ri-big{font-weight:740;font-size:1.2rem;letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-align:right}
+.ri-big small{display:block;font-size:.72rem;color:var(--ink-3);font-weight:600;letter-spacing:0}
+.err{font-size:.78rem;font-weight:650;padding:.2rem .5rem;border-radius:99px;background:rgba(255,255,255,.07)}
+.empty{text-align:center;padding:36px 16px;color:var(--ink-2)}
+.empty svg{width:42px;height:42px;color:var(--ink-3);margin-bottom:8px}
+.empty b{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:.2rem}
+.toolbar{display:flex;gap:.5rem;flex-wrap:wrap}
+
+.guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:900px){.guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.guide-grid{grid-template-columns:1fr}}
+.tipcard{padding:22px}
+.tipcard .ti{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;margin-bottom:14px;
+  background:linear-gradient(145deg,rgba(111,231,255,.22),rgba(180,140,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.1)}
+.tipcard .ti svg{width:22px;height:22px}
+.tipcard h4{margin:0 0 .35rem;font-size:1.05rem;letter-spacing:-.02em}
+.tipcard p{margin:0;color:var(--ink-2);font-size:.9rem}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;counter-reset:st}
+@media (max-width:900px){.steps{grid-template-columns:1fr}}
+.step{padding:16px;border-radius:20px;background:rgba(0,0,0,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.step::before{counter-increment:st;content:counter(st);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;margin-bottom:10px;font-weight:740;font-size:.85rem;color:#06101f;
+  background:linear-gradient(135deg,#86f2ff,#8fa0ff)}
+.step b{display:block;letter-spacing:-.01em;margin-bottom:.2rem}
+.step span{color:var(--ink-2);font-size:.85rem}
+.prose{color:var(--ink-2);font-size:.92rem}
+.prose b{color:var(--ink)}
+
+/* Toasts */
+.toasts{position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(520px,calc(100% - 24px))}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:.7rem;padding:.75rem 1rem;border-radius:18px;font-size:.92rem;font-weight:560;background:linear-gradient(155deg,rgba(40,48,78,.82),rgba(16,20,36,.86))!important;
+  animation:toastIn .6s var(--spring)}
+.toast.out{animation:toastOut .35s var(--out) forwards}
+.toast svg{width:18px;height:18px;flex:none}
+.toast.good svg{color:var(--good)} .toast.warn svg{color:var(--warn)} .toast.bad svg{color:var(--bad)} .toast.info svg{color:var(--cyan)}
+@keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.92)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-10px) scale(.96)}}
+
+.fade-up{animation:fadeUp .8s var(--out) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}}
+.foot{color:var(--ink-3);font-size:.8rem;text-align:center;margin-top:40px}
+.foot a{color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<!-- SVG defs: shared gradients -->
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#86f2ff"/><stop offset=".55" stop-color="#6f93ff"/><stop offset="1" stop-color="#bb90ff"/>
+    </linearGradient>
+    <linearGradient id="warmGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe0b8"/><stop offset="1" stop-color="#ff8f7a"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="aurora" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar glass">
+  <a class="brand" href="#" data-goto="analyze" aria-label="Javelin Lab home">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="lgL" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6fe7ff"/><stop offset="1" stop-color="#c3a0ff"/></linearGradient></defs><path d="M4 20 L18.5 5.5" stroke="url(#lgL)" stroke-width="2.2" stroke-linecap="round"/><path d="M21 3 L15.6 4.9 L19.1 8.4 Z" fill="url(#lgL)"/></svg></span>
+    <span class="brand-name">Javelin<b>Lab</b></span>
+  </a>
+  <div class="top-actions">
+    <span class="chip" id="calibChip"><span class="dot"></span><span id="calibChipText">Uncalibrated</span></span>
+    <div class="seg" id="unitSeg" role="group" aria-label="Units">
+      <span class="thumb"></span>
+      <button type="button" data-v="metric">Metric</button>
+      <button type="button" data-v="imperial">Imperial</button>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+
+<!-- ================= ANALYZE ================= -->
+<section class="view active" id="view-analyze" aria-labelledby="h-analyze">
+  <div class="hero" id="hero">
+    <span class="eyebrow"><span class="dot"></span>On-device pose tracking · Your video never leaves this device</span>
+    <h1 id="h-analyze"><span class="grad">Measure every throw.</span></h1>
+    <p>Drop in a video of your javelin throw. Javelin Lab tracks your body frame by frame, finds the instant of release, and projects how far it flies. Add throws with measured distances and the predictions get sharper.</p>
+    <div class="hero-pills">
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Release speed</span>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20c4-10 10-14 18-15"/><circle cx="21" cy="5" r="1.5" fill="currentColor"/></svg>Projected distance</span>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>Learns from your throws</span>
+    </div>
+  </div>
+
+  <div class="banner glass tint-warm" id="calibBanner" hidden>
+    <span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21V10M10 21V4M16 21v-7M22 21H2"/></svg></span>
+    <div><b>Adding a proven throw</b><span>Upload the video, analyze it, then enter the measured distance in the report.</span></div>
+    <button class="btn btn-ghost" type="button" id="calibBannerClose">Cancel</button>
+  </div>
+
+  <label class="dropzone glass" id="dropzone" for="fileInput">
+    <span class="dz-ring"></span>
+    <div class="dz-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
+    <div class="dz-title">Drop your throw video</div>
+    <div class="dz-sub">or click to choose · MP4, MOV or WebM · processed entirely on this device</div>
+    <span class="btn btn-primary btn-lg">Choose video</span>
+    <div class="dz-tips">
+      <span class="chip"><span class="dot"></span>Film side-on</span>
+      <span class="chip"><span class="dot"></span>Phone on a tripod</span>
+      <span class="chip"><span class="dot"></span>Whole body in frame</span>
+      <span class="chip"><span class="dot"></span>60 fps or slow-mo</span>
+    </div>
+  </label>
+  <input type="file" id="fileInput" accept="video/*,.mov,.mp4,.m4v,.webm" class="sr">
+
+  <div class="workspace" id="workspace" hidden>
+    <div class="stage glass">
+      <div class="stage-head">
+        <span class="name" id="fileName">video.mp4</span>
+        <span class="chip" id="metaRes">1920×1080</span>
+        <span class="chip" id="metaFps"><span class="dot"></span>30 fps</span>
+        <span class="sp"></span>
+        <button class="btn btn-ghost" type="button" id="replaceBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>New video</button>
+      </div>
+      <div class="video-wrap" id="videoWrap">
+        <video id="video" playsinline muted preload="auto"></video>
+        <canvas id="overlay"></canvas>
+        <div class="pick-hint glass" id="pickHint" hidden>Tap the javelin grip</div>
+        <div class="scan" id="scan" hidden>
+          <div class="scan-card glass">
+            <div class="ring">
+              <svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="27" fill="none" stroke-width="6"/><circle class="val" id="scanRing" cx="32" cy="32" r="27" fill="none" stroke-width="6" stroke-dasharray="169.6" stroke-dashoffset="169.6"/></svg>
+              <span class="pct" id="scanPct">0%</span>
+            </div>
+            <div class="scan-text"><b id="scanTitle">Loading pose model</b><span id="scanSub">First run downloads ~9 MB</span></div>
+            <button class="btn btn-glass" type="button" id="cancelBtn">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="icon-btn big" type="button" id="playBtn" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
+        <button class="icon-btn" type="button" id="prevBtn" aria-label="Previous frame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="icon-btn" type="button" id="nextBtn" aria-label="Next frame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <span class="time"><b id="tCur">0:00.00</b> / <span id="tDur">0:00.00</span></span>
+        <span class="sp"></span>
+        <button class="btn btn-glass" type="button" id="jumpRelBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r="2.5"/></svg>Release</button>
+        <div class="seg" id="rateSeg" role="group" aria-label="Playback speed">
+          <span class="thumb"></span>
+          <button type="button" data-v="0.25">¼×</button>
+          <button type="button" data-v="0.5">½×</button>
+          <button type="button" data-v="1">1×</button>
+        </div>
+      </div>
+      <div class="timeline" id="timeline" aria-label="Timeline and analysis window">
+        <div class="tl-track"></div>
+        <div class="tl-range" id="tlRange"></div>
+        <div class="tl-fine" id="tlFine" hidden></div>
+        <div class="tl-rel" id="tlRel" hidden></div>
+        <div class="tl-play" id="tlPlay"></div>
+        <div class="tl-handle" id="tlA" role="slider" tabindex="0" aria-label="Analysis start"></div>
+        <div class="tl-handle" id="tlB" role="slider" tabindex="0" aria-label="Analysis end"></div>
+      </div>
+      <div class="tl-labels"><span id="tlALabel">Start 0.00 s</span><span>Drag the handles to trim the analysis window</span><span id="tlBLabel">End 0.00 s</span></div>
+    </div>
+
+    <aside class="setup glass" aria-label="Throw setup">
+      <h3>Throw setup</h3>
+      <div class="sub">Used to convert pixels into real-world metres.</div>
+
+      <div class="field">
+        <label for="hCm" id="hLabel">Athlete height</label>
+        <div class="row" id="hMetric"><div class="input-wrap"><input class="input" type="number" id="hCm" min="120" max="230" step="1" inputmode="numeric"><span class="suffix">cm</span></div></div>
+        <div class="row" id="hImperial" hidden>
+          <div class="input-wrap"><input class="input" type="number" id="hFt" min="4" max="7" step="1" inputmode="numeric" aria-label="Feet"><span class="suffix">ft</span></div>
+          <div class="input-wrap"><input class="input" type="number" id="hIn" min="0" max="11.5" step="0.5" inputmode="decimal" aria-label="Inches"><span class="suffix">in</span></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="lbl">Throwing arm</span>
+        <div class="seg full" id="armSeg" role="group" aria-label="Throwing arm">
+          <span class="thumb"></span>
+          <button type="button" data-v="auto">Auto</button>
+          <button type="button" data-v="right">Right</button>
+          <button type="button" data-v="left">Left</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="lbl">Slow motion</span>
+        <div class="seg full" id="slowSeg" role="group" aria-label="Slow motion factor">
+          <span class="thumb"></span>
+          <button type="button" data-v="1">Off</button>
+          <button type="button" data-v="2">2×</button>
+          <button type="button" data-v="4">4×</button>
+          <button type="button" data-v="8">8×</button>
+        </div>
+        <div class="hint">If your clip plays slower than real life (a slow-mo export), pick how many times slower it is. Raw 120/240 fps files that play at full speed stay on Off.</div>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="javSel">Javelin</label>
+          <select class="input" id="javSel">
+            <option value="800">800 g</option>
+            <option value="700">700 g</option>
+            <option value="600">600 g</option>
+            <option value="500">500 g</option>
+            <option value="400">400 g</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fpsSel">Frame rate</label>
+          <select class="input" id="fpsSel">
+            <option value="auto">Auto</option>
+            <option value="24">24</option><option value="25">25</option><option value="30">30</option>
+            <option value="50">50</option><option value="60">60</option><option value="120">120</option><option value="240">240</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="adv">
+        <summary>Advanced<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="adv-body">
+          <div class="field">
+            <span class="lbl">Tracking model</span>
+            <div class="seg full" id="modelSeg" role="group" aria-label="Tracking model">
+              <span class="thumb"></span>
+              <button type="button" data-v="lite">Fast</button>
+              <button type="button" data-v="full">Balanced</button>
+              <button type="button" data-v="heavy">Precise</button>
+            </div>
+            <div class="hint">Precise is slower and downloads ~30 MB once, but holds on better through motion blur.</div>
+          </div>
+          <div class="field">
+            <span class="lbl">Release height</span>
+            <div class="row">
+              <div class="seg" id="relHSeg" role="group" aria-label="Release height source">
+                <span class="thumb"></span>
+                <button type="button" data-v="auto">Auto</button>
+                <button type="button" data-v="manual">Set</button>
+              </div>
+              <div class="input-wrap" id="relHWrap"><input class="input" type="number" id="relHVal" step="0.01" min="0.8" max="3.2" inputmode="decimal"><span class="suffix" id="relHUnit">m</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lbl">Scale source</span>
+            <div class="seg full" id="scaleSeg" role="group" aria-label="Scale source">
+              <span class="thumb"></span>
+              <button type="button" data-v="auto">Athlete height</button>
+              <button type="button" data-v="line">Reference line</button>
+            </div>
+            <div class="hint" id="scaleHint">Scale comes from your body proportions and the height above.</div>
+          </div>
+        </div>
+      </details>
+
+      <button class="btn btn-primary btn-lg btn-block" type="button" id="analyzeBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14l3-3 2 2 3-4"/></svg>
+        Analyze throw
+      </button>
+      <button class="btn btn-glass btn-block" type="button" id="manualToggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5"/><path d="M12 10V4a1.5 1.5 0 0 1 3 0v6"/><path d="M15 10V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.3 13.6a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg>
+        Manual tracking
+      </button>
+
+      <div class="manual" id="manualPanel" hidden>
+        <h4><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>Tap tracking</h4>
+        <ol>
+          <li>Step to the first frame where the javelin has left the hand.</li>
+          <li>Tap the javelin's grip (its middle) in that frame. The video steps forward one frame after each tap.</li>
+          <li>Tap 3 to 6 frames, then press Compute.</li>
+        </ol>
+        <div class="mpts" id="mPts"></div>
+        <div class="row" style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn-glass" type="button" id="mTrackBtn">Tap points</button>
+          <button class="btn btn-glass" type="button" id="mRefBtn">Draw reference</button>
+          <button class="btn btn-ghost" type="button" id="mClearBtn">Clear</button>
+        </div>
+        <div class="field" id="mRefField">
+          <label for="mRefLen">Reference length</label>
+          <div class="row">
+            <div class="input-wrap"><input class="input" type="number" id="mRefLen" step="0.01" min="0.2" max="50" inputmode="decimal"><span class="suffix" id="mRefUnit">m</span></div>
+            <select class="input" id="mRefPreset" style="max-width:48%" aria-label="Reference preset">
+              <option value="">Preset…</option>
+              <option value="height">Athlete height</option>
+              <option value="javelin">Javelin length</option>
+            </select>
+          </div>
+          <div class="hint" id="mRefStatus">No reference line yet. Without one, the scale comes from the last pose analysis.</div>
+        </div>
+        <button class="btn btn-primary btn-block" type="button" id="mComputeBtn">Compute from taps</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="results" hidden>
+    <div class="results-head">
+      <h2>Throw report</h2>
+      <span class="chip" id="resSource"><span class="dot"></span>Auto-tracked</span>
+      <span class="chip" id="resCal"><span class="dot"></span>Uncalibrated</span>
+    </div>
+    <div class="warnings" id="warnings"></div>
+
+    <div class="metrics">
+      <article class="metric hero-m glass tint-cyan fade-up" id="mSpeed">
+        <div class="m-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Release speed</div>
+        <div class="m-value"><span class="num grad" id="vSpeed">0.0</span><span class="unit" id="uSpeed">m/s</span></div>
+        <div class="m-sub" id="sSpeed">—</div>
+        <div class="m-foot" id="fSpeed">—</div>
+      </article>
+      <article class="metric hero-m glass tint-warm fade-up" id="mDist" style="animation-delay:.08s">
+        <div class="m-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20c4-10 10-14 18-15"/><circle cx="21" cy="5" r="1.5" fill="currentColor"/></svg>Projected distance</div>
+        <div class="m-value"><span class="num grad-warm" id="vDist">0.0</span><span class="unit" id="uDist">m</span></div>
+        <div class="rangebar"><div class="rb-fill" id="rbFill"></div><div class="rb-mark" id="rbMark"></div></div>
+        <div class="rb-labels"><span id="rbLo">—</span><span>likely range</span><span id="rbHi">—</span></div>
+        <div class="m-foot" id="fDist">—</div>
+      </article>
+      <article class="metric small glass fade-up" style="animation-delay:.16s">
+        <div class="m-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18"/><path d="M3 20 17 6"/><path d="M10 20a7 7 0 0 0-2-5"/></svg>Release angle</div>
+        <div class="m-value"><span class="num" id="vAngle">0</span><span class="unit deg">°</span></div>
+        <svg class="gauge" id="angleGauge" viewBox="0 0 170 92" aria-hidden="true"></svg>
+      </article>
+      <article class="metric small glass fade-up" style="animation-delay:.22s">
+        <div class="m-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Release height</div>
+        <div class="m-value"><span class="num" id="vHeight">0.00</span><span class="unit" id="uHeight">m</span></div>
+        <div class="m-foot" id="fHeight">—</div>
+      </article>
+      <article class="metric small glass fade-up" style="animation-delay:.28s">
+        <div class="m-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Confidence</div>
+        <div class="conf-wrap">
+          <div class="conf-ring">
+            <svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/><circle id="confArc" cx="37" cy="37" r="31" fill="none" stroke="url(#ringGrad)" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8" style="transition:stroke-dashoffset 1.4s var(--out)"/></svg>
+            <span class="pct" id="vConf">0</span>
+          </div>
+          <div class="m-foot" id="fConf" style="padding:0;margin:0">—</div>
+        </div>
+      </article>
+    </div>
+
+    <article class="glass card fade-up" style="animation-delay:.3s">
+      <div class="card-h"><h3>Projected flight</h3><span class="sp"></span><span class="note" id="flightNote">Ballistic projection from the measured release</span></div>
+      <svg class="flight-svg" id="flightSvg" role="img" aria-label="Projected javelin flight path"></svg>
+    </article>
+
+    <div class="two">
+      <article class="glass card fade-up" style="animation-delay:.36s">
+        <div class="card-h"><h3>Hand speed through the throw</h3><span class="sp"></span><span class="note">Tap the curve to move the release point</span></div>
+        <div class="chart" id="speedChart"></div>
+      </article>
+      <article class="glass card fade-up" style="animation-delay:.42s">
+        <div class="card-h"><h3>Insights</h3></div>
+        <div class="insights" id="insights"></div>
+      </article>
+    </div>
+
+    <article class="glass card calib-add fade-up" id="calibAdd" style="animation-delay:.48s">
+      <div class="ca-text"><b>Know how far this one went?</b><span>Add the measured distance and this throw becomes calibration data. Each proven throw sharpens future predictions.</span></div>
+      <div class="ca-form">
+        <div class="input-wrap"><input class="input" type="number" id="actualDist" step="0.01" min="1" max="120" inputmode="decimal" placeholder="Measured distance"><span class="suffix" id="actualUnit">m</span></div>
+        <button class="btn btn-primary" type="button" id="addCalibBtn">Add to calibration</button>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ================= CALIBRATE ================= -->
+<section class="view" id="view-calibrate" aria-labelledby="h-cal">
+  <div class="page-head">
+    <h2 id="h-cal"><span class="grad">Calibration</span></h2>
+    <p>Every throw with a measured distance teaches the model how your camera setup, technique and javelin really perform. It learns a correction between tracked hand speed and the speed your javelin actually flies at, and checks itself by predicting each proven throw with that throw left out.</p>
+  </div>
+  <div class="cal-grid">
+    <article class="glass model-card">
+      <div class="model-top">
+        <div class="model-ring">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="10"/><circle id="modelArc" cx="60" cy="60" r="50" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition:stroke-dashoffset 1.4s var(--out)"/></svg>
+          <div class="pct"><b id="modelN">0</b><span>throws</span></div>
+        </div>
+        <div>
+          <div style="font-size:1.2rem;font-weight:720;letter-spacing:-.02em" id="modelTitle">Physics only</div>
+          <div class="hint" style="font-size:.88rem" id="modelDesc">Add proven throws to start learning.</div>
+        </div>
+      </div>
+      <div class="model-stats">
+        <div class="stat"><div class="k">Speed factor</div><div class="v" id="msFactor">×1.00</div><div class="s" id="msFactorS">prior</div></div>
+        <div class="stat"><div class="k">Typical error</div><div class="v" id="msErr">—</div><div class="s">leave-one-out</div></div>
+        <div class="stat"><div class="k">Model</div><div class="v" id="msType" style="font-size:1.05rem">Ratio</div><div class="s" id="msTypeS">speed × factor</div></div>
+        <div class="stat"><div class="k">Strength</div><div class="v" id="msStrength">0%</div><div class="s">calibration weight</div></div>
+      </div>
+      <button class="btn btn-primary btn-block" type="button" id="addProvenBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a proven throw
+      </button>
+    </article>
+    <article class="glass card">
+      <div class="card-h"><h3>Predicted vs measured</h3><span class="sp"></span><span class="note">each dot predicted with itself left out</span></div>
+      <div class="chart" id="scatterChart"></div>
+    </article>
+  </div>
+  <article class="glass card" style="margin-top:18px">
+    <div class="card-h"><h3>Proven throws</h3><span class="sp"></span>
+      <div class="toolbar">
+        <button class="btn btn-ghost" type="button" id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export</button>
+        <button class="btn btn-ghost" type="button" id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>Import</button>
+        <input type="file" id="importInput" accept="application/json,.json" class="sr">
+      </div>
+    </div>
+    <div class="list" id="sampleList"></div>
+  </article>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section class="view" id="view-history" aria-labelledby="h-hist">
+  <div class="page-head">
+    <h2 id="h-hist"><span class="grad">Your throws</span></h2>
+    <p>Every analysis is saved on this device so you can follow your progress.</p>
+  </div>
+  <article class="glass card">
+    <div class="card-h"><h3 id="histChartTitle">Projected distance</h3><span class="sp"></span>
+      <div class="seg" id="histSeg" role="group" aria-label="History measure">
+        <span class="thumb"></span>
+        <button type="button" data-v="d">Distance</button>
+        <button type="button" data-v="v">Speed</button>
+      </div>
+    </div>
+    <div class="chart" id="histChart"></div>
+  </article>
+  <article class="glass card" style="margin-top:18px">
+    <div class="card-h"><h3>All throws</h3><span class="sp"></span><button class="btn btn-ghost" type="button" id="clearHistBtn">Clear history</button></div>
+    <div class="list" id="histList"></div>
+  </article>
+</section>
+
+<!-- ================= GUIDE ================= -->
+<section class="view" id="view-guide" aria-labelledby="h-guide">
+  <div class="page-head">
+    <h2 id="h-guide"><span class="grad">Film it right.</span></h2>
+    <p>Accuracy comes from the video. These six habits make the biggest difference.</p>
+  </div>
+  <div class="guide-grid">
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><path d="M2 12h20"/><path d="M12 2v20"/><circle cx="12" cy="12" r="3"/></svg></div><h4>Side-on, at the release spot</h4><p>Stand level with where the javelin leaves the hand, at right angles to the runway, 10–20 m away. Angled views shrink the speed and distort the angle.</p></article>
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><path d="M12 14v8M8 22l4-8 4 8"/><rect x="6" y="3" width="12" height="9" rx="2"/></svg></div><h4>Keep the camera still</h4><p>Use a tripod or lean the phone on something solid. Panning moves the background and adds or removes speed that isn't real.</p></article>
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5l-2 4M12 15l2 4M9 12h6"/></svg></div><h4>Whole body, whole time</h4><p>Head to feet must stay in frame through the last strides and the release. Body proportions set the scale, so cropped feet means a weaker measurement.</p></article>
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h4>More frames, less blur</h4><p>60 fps is good, 120–240 fps slow-mo is better. If your slow-mo clip plays slowed down, set the matching Slow motion factor before analyzing.</p></article>
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div><h4>Light and contrast</h4><p>Daylight and clothing that stands out from the background help the tracker lock on, especially to the throwing arm.</p></article>
+    <article class="glass tipcard"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="#bfefff" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><path d="M17 4l4 4M21 4l-4 4"/></svg></div><h4>One athlete in view</h4><p>The tracker follows the most prominent person. Trim the clip so other people aren't crossing the frame near the release.</p></article>
+  </div>
+
+  <article class="glass card" style="margin-top:18px">
+    <div class="card-h"><h3>How it works</h3></div>
+    <div class="steps">
+      <div class="step"><b>Pose tracking</b><span>A pose model finds 33 body landmarks in every frame around the throw, right on this device.</span></div>
+      <div class="step"><b>Real-world scale</b><span>Leg and torso lengths, matched to your height, turn pixels into metres.</span></div>
+      <div class="step"><b>Release detection</b><span>The throwing hand's path is smoothed and differentiated. Release is the peak hand speed above the shoulder.</span></div>
+      <div class="step"><b>Flight projection</b><span>Speed, angle and release height feed a ballistic model of the flight.</span></div>
+      <div class="step"><b>Calibration</b><span>Proven throws teach a correction for your camera setup, technique and javelin, with an honest error estimate.</span></div>
+    </div>
+  </article>
+
+  <article class="glass card" style="margin-top:18px">
+    <div class="card-h"><h3>Good to know</h3></div>
+    <div class="prose">
+      <p><b>It's an estimate.</b> Phone video, motion blur and camera angle all add error. Before calibration, expect roughly ±15–20% on distance. With a handful of proven throws filmed the same way, the error usually falls a lot. The calibration page shows the measured error for your own throws.</p>
+      <p><b>Speed rules.</b> Distance grows with roughly the square of release speed, so a 5% faster release adds about 10% distance. Angle and height matter less.</p>
+      <p><b>Private by design.</b> Videos are processed in your browser and never uploaded. Throws and calibration data live in this browser's storage. Use Export on the Calibration page to back them up or move them to another device.</p>
+      <p><b>Needs a connection once.</b> The pose model loads from a CDN the first time. If it can't load, Manual tracking still works.</p>
+    </div>
+  </article>
+  <p class="foot">Javelin Lab · single-file build · pose model: MediaPipe Pose Landmarker (Apache-2.0)</p>
+</section>
+</main>
+
+<nav class="tabbar glass" id="tabbar" role="tablist" aria-label="Sections">
+  <span class="lens"></span>
+  <button type="button" role="tab" data-tab="analyze" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 15 17 9"/><circle cx="17" cy="9" r="1.3" fill="currentColor"/></svg>Analyze</button>
+  <button type="button" role="tab" data-tab="calibrate" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Calibrate</button>
+  <button type="button" role="tab" data-tab="history" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>History</button>
+  <button type="button" role="tab" data-tab="guide" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>Guide</button>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module">
+/* =====================================================================
+   Javelin Lab: single-file javelin release analyzer
+   Pose tracking: MediaPipe Pose Landmarker (loaded on demand from CDN)
+   ===================================================================== */
+const MP_VER = '0.10.21';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const MODEL_URL = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
+const MODEL_MB = { lite: 6, full: 9, heavy: 30 };
+const G = 9.81;
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------- tiny helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const pct = (a, p) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); if (!s.length) return NaN; const i = clamp((s.length - 1) * p, 0, s.length - 1); const lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmtTime = t => { if (!Number.isFinite(t)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('javelinlab.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('javelinlab.' + k, JSON.stringify(v)); return true; } catch { toast('Browser storage is full. Export your data and remove a few old throws.', 'warn'); return false; } }
+};
+
+const ICONS = {
+  good: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  angle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18"/><path d="M3 20 17 6"/><path d="M10 20a7 7 0 0 0-2-5"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  ladder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4v-6H4zM10 20h4V9h-4zM16 20h4V4h-4z"/></svg>',
+  film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 3v18M17 3v18M3 8h4M17 8h4M3 16h4M17 16h4"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'
+};
+
+function toast(msg, type = 'info', ms = 4200) {
+  const t = h('div', `toast glass ${type}`);
+  t.innerHTML = ICONS[type] || ICONS.info;
+  t.appendChild(h('span', '', msg));
+  $('#toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+}
+
+/* ---------- persisted state ---------- */
+const DEFAULTS = { heightCm: 180, arm: 'auto', slowmo: 1, fps: 'auto', model: 'full', javelin: '800', units: 'metric', relH: 'auto', relHVal: 1.9, scale: 'auto', histMeasure: 'd' };
+const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+let samples = store.get('samples', []);
+let historyList = store.get('history', []);
+const saveSettings = () => store.set('settings', settings);
+
+const JAV_LEN = { 800: 2.65, 700: 2.35, 600: 2.25, 500: 2.05, 400: 1.9 };
+const LADDER_SCALE = { 800: 1, 700: .93, 600: .87, 500: .82, 400: .78 };
+
+/* runtime state */
+const S = {
+  file: null, url: null, dur: 0, vw: 0, vh: 0,
+  fpsDetected: null, trim: [0, 0],
+  frames: [],          // every processed frame (coarse + fine), sorted by time
+  fine: [],            // uniformly sampled frames around the release
+  fineRange: null,
+  kin: null,           // kinematics result
+  pred: null,          // prediction result
+  histId: null,
+  busy: false, abort: null,
+  pendingCalib: false,
+  manual: { open: false, tool: null, pts: [], ref: null, refDraft: null },
+  model: null,
+  mpTs: 0
+};
+
+/* =====================================================================
+   Units
+   ===================================================================== */
+const M2FT = 3.28084, MS2MPH = 2.23694;
+const imperial = () => settings.units === 'imperial';
+const U = {
+  speed: v => imperial() ? v * MS2MPH : v,
+  speedUnit: () => imperial() ? 'mph' : 'm/s',
+  speedAlt: v => imperial() ? `${v.toFixed(1)} m/s · ${(v * 3.6).toFixed(0)} km/h` : `${(v * 3.6).toFixed(1)} km/h · ${(v * MS2MPH).toFixed(1)} mph`,
+  dist: m => imperial() ? m * M2FT : m,
+  distUnit: () => imperial() ? 'ft' : 'm',
+  fromDist: x => imperial() ? x / M2FT : x,
+  fmtDist: (m, d = 1) => `${U.dist(m).toFixed(d)} ${U.distUnit()}`,
+  fmtSpeed: (v, d = 1) => `${U.speed(v).toFixed(d)} ${U.speedUnit()}`,
+  fmtLen: m => { if (!imperial()) return `${m.toFixed(2)} m`; const tin = m * 39.3701; const ft = Math.floor(tin / 12); return `${ft}′${(tin - ft * 12).toFixed(1)}″`; }
+};
+
+/* =====================================================================
+   Physics
+   ===================================================================== */
+function ballistic(v, deg, hgt) {
+  const th = deg * Math.PI / 180, vx = v * Math.cos(th), vy = v * Math.sin(th), hh = Math.max(hgt, 0);
+  const t = (vy + Math.sqrt(vy * vy + 2 * G * hh)) / G;
+  return { d: vx * t, t, apex: hh + (vy > 0 ? vy * vy / (2 * G) : 0), vx, vy };
+}
+function impliedSpeed(d, deg, hgt) {
+  let lo = 0.3, hi = 90;
+  for (let i = 0; i < 64; i++) { const m = (lo + hi) / 2; if (ballistic(m, deg, hgt).d < d) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+const angleForModel = a => clamp(Number.isFinite(a) ? a : 34, 8, 55);
+
+/* =====================================================================
+   Calibration model
+   Learns a mapping from tracked hand speed to "effective" release speed:
+   the speed that, through the ballistic model, reproduces proven distances.
+   Ratio model with a Gaussian prior; a ridge-regularised linear model is
+   chosen instead when leave-one-out validation says it predicts better.
+   ===================================================================== */
+const PRIOR = { s: 1.0, sd: 0.07, rsd: 0.05 };
+
+function prepSamples(list) {
+  return list.filter(s => s.v > 1 && s.actual > 1).map(s => {
+    const ang = angleForModel(s.angle), hh = clamp(s.h || 1.8, 0.5, 3.5);
+    const vi = impliedSpeed(s.actual, ang, hh);
+    return { id: s.id, v: s.v, vi, r: vi / s.v, w: 0.35 + 0.65 * clamp(s.q ?? 0.6, 0, 1), ang, h: hh, actual: s.actual };
+  });
+}
+function fitRatio(P) {
+  const W = P.reduce((a, p) => a + p.w, 0);
+  const rbar = W ? P.reduce((a, p) => a + p.w * p.r, 0) / W : PRIOR.s;
+  let rsd = PRIOR.rsd;
+  if (P.length >= 2) { const ss = P.reduce((a, p) => a + p.w * (p.r - rbar) ** 2, 0); rsd = Math.sqrt((ss + 2 * PRIOR.rsd ** 2) / (W + 2)); }
+  const prec = 1 / PRIOR.sd ** 2 + W / rsd ** 2;
+  const s = (PRIOR.s / PRIOR.sd ** 2 + W * rbar / rsd ** 2) / prec;
+  const sd = Math.sqrt(1 / prec);
+  return { type: 'ratio', s, sd, rsd, W, predict: v => ({ v: s * v, sd: v * Math.sqrt(sd * sd + rsd * rsd) }) };
+}
+function fitLinear(P) {
+  const base = fitRatio(P);
+  const W = P.reduce((a, p) => a + p.w, 0);
+  const vbar = P.reduce((a, p) => a + p.w * p.v, 0) / W;
+  const vibar = P.reduce((a, p) => a + p.w * p.vi, 0) / W;
+  let Sxx = 0, Sxy = 0; for (const p of P) { Sxx += p.w * (p.v - vbar) ** 2; Sxy += p.w * (p.v - vbar) * (p.vi - vibar); }
+  const k = 3 * Math.max(Sxx / W, 1);
+  const b = (Sxy + k * base.s) / (Sxx + k);
+  const a = vibar - b * vbar;
+  let res = 0; for (const p of P) res += p.w * (p.vi - a - b * p.v) ** 2;
+  const rsdAbs = Math.sqrt((res + 2 * (PRIOR.rsd * vibar) ** 2) / (W + 2));
+  return { type: 'linear', a, b, s: (a + b * vbar) / vbar, sd: base.sd, rsd: rsdAbs / vibar, W,
+    predict: v => { const lev = 1 / W + (v - vbar) ** 2 / (Sxx + k); return { v: a + b * v, sd: rsdAbs * Math.sqrt(1 + lev) }; } };
+}
+function looErrors(P, fitter) {
+  return P.map((p, i) => {
+    const rest = P.filter((_, j) => j !== i);
+    const m = rest.length ? fitter(rest) : fitRatio([]);
+    const pv = m.predict(p.v).v;
+    return { id: p.id, pred: ballistic(pv, p.ang, p.h).d, actual: p.actual };
+  });
+}
+const rmse = errs => errs.length ? Math.sqrt(errs.reduce((a, e) => a + (e.pred - e.actual) ** 2, 0) / errs.length) : null;
+
+function buildModel() {
+  const P = prepSamples(samples);
+  let model = fitRatio(P), loo = P.length ? looErrors(P, fitRatio) : [];
+  let err = rmse(loo);
+  if (P.length >= 5) {
+    const looL = looErrors(P, fitLinear), errL = rmse(looL);
+    if (errL < err * 0.95) { model = fitLinear(P); loo = looL; err = errL; }
+  }
+  model.n = P.length; model.loo = loo; model.rmse = err;
+  model.meanActual = P.length ? P.reduce((a, p) => a + p.actual, 0) / P.length : null;
+  model.strength = 1 - Math.exp(-P.length / 4);
+  return model;
+}
+
+/* =====================================================================
+   Prediction for one throw
+   ===================================================================== */
+function predict(kin, model) {
+  const ang = angleForModel(kin.angle), hh = kin.h;
+  const m = model.predict(kin.vRaw);
+  const v = m.v;
+  const extra = Math.max(0, kin.measRel - 0.05) * kin.vRaw;
+  const vSd = Math.sqrt(m.sd ** 2 + extra ** 2);
+  const d = ballistic(v, ang, hh).d;
+  const dv = (ballistic(v + 0.25, ang, hh).d - ballistic(v - 0.25, ang, hh).d) / 0.5;
+  const da = (ballistic(v, ang + 0.5, hh).d - ballistic(v, ang - 0.5, hh).d) / 1.0;
+  const dh = (ballistic(v, ang, hh + 0.05).d - ballistic(v, ang, hh - 0.05).d) / 0.1;
+  const angSd = (3 + (1 - kin.q) * 5) * (model.n >= 3 ? 0.5 : 1);
+  const dSd = Math.sqrt((dv * vSd) ** 2 + (da * angSd) ** 2 + (dh * 0.08) ** 2);
+  const conf = clamp(1 - (dSd / Math.max(d, 1)) * 2.2, 0.05, 0.97);
+  return { v, vSd, d, dLo: Math.max(0, d - dSd), dHi: d + dSd, dSd, conf, ang, h: hh, dv, da, dh, factor: v / kin.vRaw, calibrated: model.n > 0 };
+}
+
+/* =====================================================================
+   Signal processing
+   ===================================================================== */
+function invert(M) {
+  const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => +(i === j))]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    const d = A[c][c]; for (let j = 0; j < 2 * n; j++) A[c][j] /= d;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < 2 * n; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map(r => r.slice(n));
+}
+const sgCache = new Map();
+function sgCoeffs(m, order, deriv) {
+  const key = `${m}|${order}|${deriv}`; if (sgCache.has(key)) return sgCache.get(key);
+  const P = order + 1, ATA = Array.from({ length: P }, () => Array(P).fill(0));
+  for (let k = -m; k <= m; k++) for (let a = 0; a < P; a++) for (let b = 0; b < P; b++) ATA[a][b] += k ** (a + b);
+  const inv = invert(ATA), fact = deriv === 0 ? 1 : deriv === 1 ? 1 : 2;
+  const c = []; for (let k = -m; k <= m; k++) { let s = 0; for (let j = 0; j < P; j++) s += inv[deriv][j] * k ** j; c.push(s * fact); }
+  sgCache.set(key, c); return c;
+}
+function sgFilter(arr, m, order, deriv) {
+  const c = sgCoeffs(m, Math.min(order, 2 * m), deriv), n = arr.length, out = new Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = -m; k <= m; k++) s += c[k + m] * arr[clamp(i + k, 0, n - 1)]; out[i] = s; }
+  return out;
+}
+function hampel(arr, k = 3, nsig = 3.5) {
+  const out = arr.slice();
+  for (let i = 0; i < arr.length; i++) {
+    if (!Number.isFinite(arr[i])) continue;
+    const w = []; for (let j = i - k; j <= i + k; j++) if (j >= 0 && j < arr.length && Number.isFinite(arr[j])) w.push(arr[j]);
+    if (w.length < 4) continue;
+    const med = median(w), mad = 1.4826 * median(w.map(x => Math.abs(x - med)));
+    if (mad > 0 && Math.abs(arr[i] - med) > nsig * mad) out[i] = NaN;
+  }
+  return out;
+}
+function fillGaps(arr) {
+  const n = arr.length, out = arr.slice(); let last = -1;
+  for (let i = 0; i < n; i++) {
+    if (Number.isFinite(out[i])) {
+      if (last >= 0 && i - last > 1) for (let j = last + 1; j < i; j++) out[j] = lerp(out[last], out[i], (j - last) / (i - last));
+      else if (last < 0) for (let j = 0; j < i; j++) out[j] = out[i];
+      last = i;
+    }
+  }
+  if (last >= 0) for (let j = last + 1; j < n; j++) out[j] = out[last];
+  return out;
+}
+
+function gaussSmooth(arr, sigma) {
+  const r = Math.ceil(sigma * 2.5), w = []; for (let k = -r; k <= r; k++) w.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
+  return arr.map((_, i) => { let s = 0, ws = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j < 0 || j >= arr.length || !Number.isFinite(arr[j])) continue; s += arr[j] * w[k + r]; ws += w[k + r]; } return ws ? s / ws : NaN; });
+}
+
+/* =====================================================================
+   Pose landmarks
+   ===================================================================== */
+const LM = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lIdx: 19, rIdx: 20, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
+const ARM_PAIRS = [[11, 12], [13, 14], [15, 16], [17, 18], [19, 20], [21, 22]];
+const LEG_PAIRS = [[23, 24], [25, 26], [27, 28], [29, 30], [31, 32]];
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [15, 19], [16, 20]];
+const VIS_MIN = 0.3;
+const lx = (f, i) => f.lm[i * 3], ly = (f, i) => f.lm[i * 3 + 1], lv = (f, i) => f.lm[i * 3 + 2];
+
+function swapLm(f, a, b) { for (let c = 0; c < 3; c++) { const t = f.lm[a * 3 + c]; f.lm[a * 3 + c] = f.lm[b * 3 + c]; f.lm[b * 3 + c] = t; } }
+function fixSwaps(frames) {
+  let prev = null;
+  for (const f of frames) {
+    if (!f.ok) continue;
+    if (prev) {
+      for (const group of [ARM_PAIRS, LEG_PAIRS]) {
+        let same = 0, swap = 0;
+        for (const [a, b] of group) {
+          const d = (i, j) => Math.hypot(lx(f, i) - lx(prev, j), ly(f, i) - ly(prev, j));
+          same += d(a, a) + d(b, b); swap += d(a, b) + d(b, a);
+        }
+        if (swap < same * 0.7) for (const [a, b] of group) swapLm(f, a, b);
+      }
+    }
+    prev = f;
+  }
+}
+
+/* Body scale: pixels per metre from rigid segment lengths.
+   Turning away from the camera only shortens a segment, so a high percentile finds its true
+   length; landmark jitter inflates that percentile, so the jitter (measured frame to frame)
+   is subtracted back out. */
+function bodyScale(frames, heightM) {
+  const segs = { shank: [[27, 25], [28, 26]], thigh: [[25, 23], [26, 24]], trunk: [[23, 11], [24, 12]] };
+  const out = {}; let count = Infinity;
+  for (const k in segs) {
+    const L = [], diffs = [];
+    for (const [a, b] of segs[k]) {
+      let prev = null;
+      for (const f of frames) {
+        if (!f.ok || lv(f, a) <= 0.5 || lv(f, b) <= 0.5) { prev = null; continue; }
+        const len = Math.hypot(lx(f, a) - lx(f, b), ly(f, a) - ly(f, b));
+        L.push(len); if (prev != null) diffs.push(Math.abs(len - prev)); prev = len;
+      }
+    }
+    count = Math.min(count, L.length);
+    const p85 = pct(L, 0.85), noise = diffs.length >= 4 ? 1.4826 * median(diffs) / Math.SQRT2 : 0;
+    out[k] = Math.max(p85 - 1.04 * noise, 0.9 * p85);
+  }
+  if (!(count >= 6) || !Number.isFinite(out.shank + out.thigh + out.trunk)) return null;
+  const heightPx = (out.shank + out.thigh + out.trunk) / 0.779;
+  return { ppm: heightPx / heightM, heightPx, samples: count };
+}
+
+/* =====================================================================
+   Kinematics: from tracked frames to release speed, angle, height
+   ===================================================================== */
+function computeKinematics(fineRaw, allFrames, opt) {
+  const ok = fineRaw.filter(f => f.ok);
+  if (ok.length < 6) throw new Error('The athlete could not be tracked through the throw. Try trimming to the last strides and release, or use Manual tracking.');
+
+  // uniform time grid (handles duplicate or skipped frames)
+  const dts = []; for (let i = 1; i < fineRaw.length; i++) dts.push(fineRaw[i].t - fineRaw[i - 1].t);
+  const dt = median(dts.filter(d => d > 1e-4)) || 1 / opt.fps;
+  const T0 = fineRaw[0].t, N = Math.max(2, Math.round((fineRaw[fineRaw.length - 1].t - T0) / dt) + 1);
+  const grid = Array.from({ length: N }, (_, k) => T0 + k * dt);
+  // samples a visibility-weighted point from one or more landmarks onto the grid
+  const sampler = parts => {
+    const xs = [], ys = [], vs = [];
+    let j = 0;
+    for (const t of grid) {
+      while (j < fineRaw.length - 2 && fineRaw[j + 1].t <= t + 1e-6) j++;
+      const cands = [fineRaw[j], fineRaw[j + 1]].filter(Boolean);
+      let best = null, bd = Infinity; for (const f of cands) { const d = Math.abs(f.t - t); if (d < bd) { bd = d; best = f; } }
+      let sx = 0, sy = 0, sw = 0;
+      if (best && best.ok && bd <= dt * 0.6 && lv(best, parts[0][0]) >= VIS_MIN) {
+        for (const [i, w] of parts) { const v = lv(best, i); if (v >= VIS_MIN) { sx += lx(best, i) * w * v; sy += ly(best, i) * w * v; sw += w * v; } }
+      }
+      if (sw > 0) { xs.push(sx / sw); ys.push(sy / sw); vs.push(lv(best, parts[0][0])); }
+      else { xs.push(NaN); ys.push(NaN); vs.push(0); }
+    }
+    return { xs, ys, vs };
+  };
+
+  // scale
+  let ppm, scaleSrc = 'body', scaleN = 0;
+  if (opt.scaleOverride) { ppm = opt.scaleOverride; scaleSrc = 'line'; }
+  else {
+    const bs = bodyScale(allFrames, opt.heightM);
+    if (!bs) throw new Error('Could not measure body proportions. Keep the whole body in frame, or draw a reference line in Manual tracking.');
+    ppm = bs.ppm; scaleN = bs.samples;
+  }
+
+  const realFps = opt.slow / dt;
+  const m = clamp(Math.round(realFps * 0.045), 2, 10);
+  const perSec = realFps;
+
+  const mW = clamp(Math.round(realFps * 0.07), 3, 16);
+  const track = s => {
+    const valid = s.xs.filter(Number.isFinite).length;
+    const xs = fillGaps(hampel(s.xs)), ys = fillGaps(hampel(s.ys));
+    const sx = sgFilter(xs, m, 3, 0), sy = sgFilter(ys, m, 3, 0);
+    const vx = sgFilter(xs, m, 3, 1).map(v => v * perSec / ppm);
+    const vy = sgFilter(ys, m, 3, 1).map(v => -v * perSec / ppm); // up positive
+    const sp = vx.map((v, i) => Math.hypot(v, vy[i]));
+    const vxW = sgFilter(xs, mW, 3, 1).map(v => v * perSec / ppm), vyW = sgFilter(ys, mW, 3, 1).map(v => -v * perSec / ppm);
+    let jit = 0, cnt = 0; for (let i = 0; i < xs.length; i++) if (Number.isFinite(s.xs[i])) { jit += (s.xs[i] - sx[i]) ** 2 + (s.ys[i] - sy[i]) ** 2; cnt++; }
+    return { raw: s, xs, ys, sx, sy, vx, vy, sp, vxW, vyW, valid, jitter: cnt ? Math.sqrt(jit / cnt) / ppm : 1 };
+  };
+
+  // hand point: wrist weighted with the hand landmarks (pinky, index, thumb)
+  const hL = sampler([[15, 3], [17, 1], [19, 1], [21, 1]]), hR = sampler([[16, 3], [18, 1], [20, 1], [22, 1]]);
+  const L = track(hL), R = track(hR);
+  const edge = Math.min(m, Math.floor(N / 4));
+  const peakOf = tr => { let b = -1, bi = -1; for (let i = edge; i < N - edge; i++) if (tr.sp[i] > b) { b = tr.sp[i]; bi = i; } return { v: b, i: bi }; };
+  let side = opt.arm;
+  if (side === 'auto') {
+    const pl = peakOf(L), pr = peakOf(R);
+    const score = (p, tr) => p.v * (0.5 + 0.5 * tr.valid / N);
+    side = score(pr, R) >= score(pl, L) ? 'right' : 'left';
+  }
+  const W = side === 'right' ? R : L;
+  const shm = sampler([[11, 1], [12, 1]]), shX = fillGaps(shm.xs), shY = fillGaps(shm.ys);
+  const hip = sampler([[23, 1], [24, 1]]), hipX = fillGaps(hip.xs);
+
+  // release = peak hand speed while the hand is high and moving forward.
+  // Locate the delivery on a smoothed curve first, so single-frame tracking spikes can't win.
+  const sig = Math.max(1, 0.035 * realFps), rad = Math.ceil(sig);
+  const spS = gaussSmooth(W.sp, sig), vxS = gaussSmooth(W.vx, sig);
+  let gi = -1, gb = -1; for (let i = edge; i < N - edge; i++) if (spS[i] > gb) { gb = spS[i]; gi = i; }
+  if (gi < 0) throw new Error('Not enough tracked frames around the throw.');
+  // throw direction: the way the athlete travels, else the hand's direction at its peak
+  const disp = hipX[N - 1 - edge] - hipX[edge];
+  const dir = Math.abs(disp) > 0.5 * ppm ? Math.sign(disp) : (Math.sign(vxS[gi]) || 1);
+  let c = -1, best = -1;
+  for (let i = edge; i < N - edge; i++) {
+    const high = W.sy[i] < shY[i] + 0.05 * ppm;            // hand at or above shoulder height
+    const forward = (W.sx[i] - shX[i]) * dir > -0.25 * ppm; // not still drawn back behind the body
+    if (high && forward && vxS[i] * dir > 0 && spS[i] > best) { best = spS[i]; c = i; }
+  }
+  if (c < 0) c = gi;
+  let rel = c;
+  for (let i = Math.max(edge, c - rad); i <= Math.min(N - 1 - edge, c + rad); i++) if (W.sp[i] > W.sp[rel]) rel = i;
+
+  const res = finishKinematics({ W, N, grid, dt, ppm, realFps, rel, side, dir, fineRaw, allFrames, opt, scaleSrc, scaleN, m, edge, spS });
+  return res;
+}
+
+function finishKinematics(ctx, relOverride) {
+  const { W, N, grid, ppm, realFps, side, fineRaw, opt } = ctx;
+  const rel = relOverride ?? ctx.rel;
+  ctx.rel = rel;
+  // sub-frame peak refinement
+  let vRaw = W.sp[rel], delta = 0;
+  if (rel > 0 && rel < N - 1 && relOverride == null) {
+    const a = W.sp[rel - 1], b = W.sp[rel], c = W.sp[rel + 1], den = a - 2 * b + c;
+    if (den < 0) { vRaw = b - (a - c) ** 2 / (8 * den); delta = clamp((a - c) / (2 * den), -0.5, 0.5); }
+  }
+  const j = delta >= 0 ? Math.min(rel + 1, N - 1) : Math.max(rel - 1, 0), fr = Math.abs(delta);
+  const relX = lerp(W.sx[rel], W.sx[j], fr), relY = lerp(W.sy[rel], W.sy[j], fr);
+  // guard against a lone tracking spike: cap at 1.3x the smoothed delivery peak nearby
+  let spiky = false;
+  if (ctx.spS) { let loc = 0; for (let i = Math.max(0, rel - 3); i <= Math.min(N - 1, rel + 3); i++) loc = Math.max(loc, ctx.spS[i]); if (loc > 0 && vRaw > loc * 1.3) { vRaw = loc * 1.3; spiky = true; } }
+  // direction from a wider derivative window: steadier than the peak-speed filter
+  const vx = W.vxW[rel], vy = W.vyW[rel];
+  const angle = Math.atan2(vy, Math.abs(vx)) * 180 / Math.PI;
+
+  // release height above ground (feet landmarks near release)
+  const tRel = grid[rel];
+  const win = 0.25 * opt.slow;
+  const feet = [27, 28, 29, 30, 31, 32];
+  const groundYs = [];
+  for (const f of ctx.allFrames) {
+    if (!f.ok || Math.abs(f.t - tRel) > win) continue;
+    let gy = -Infinity; for (const i of feet) if (lv(f, i) > VIS_MIN) gy = Math.max(gy, ly(f, i));
+    if (gy > -Infinity) groundYs.push(gy);
+  }
+  let hgt, hSrc = 'auto';
+  const handY = relY;
+  if (opt.relH === 'manual') { hgt = opt.relHVal; hSrc = 'manual'; }
+  else if (groundYs.length >= 2) { hgt = (pct(groundYs, 0.8) - handY) / ppm + 0.05; hSrc = 'auto'; }
+  else { hgt = opt.heightM * 1.05; hSrc = 'estimate'; }
+  if (hSrc !== 'manual') hgt = clamp(hgt, 0.9, 3.2);
+
+  // quality
+  let detected = fineRaw.filter(f => f.ok).length / fineRaw.length;
+  let visRel = 0, vc = 0; for (let o = -2; o <= 2; o++) { const i = rel + o; if (i >= 0 && i < N) { visRel += W.raw.vs[i]; vc++; } }
+  visRel = vc ? visRel / vc : 0;
+  const fpsTerm = clamp(Math.log2(realFps / 15) / 4, 0, 1);
+  const smoothTerm = clamp(1 - W.jitter / 0.08, 0, 1);
+  const q = clamp(0.45 * detected * clamp(visRel / 0.8, 0, 1) + 0.35 * fpsTerm + 0.2 * smoothTerm, 0.05, 1);
+  const measRel = 0.03 + 1.2 / realFps + (1 - clamp(visRel, 0, 1)) * 0.08 + Math.min(W.jitter, 0.2) * 0.3;
+
+  const warnings = [];
+  if (vRaw > 38) warnings.push('That speed is beyond world-record level. Check the slow-motion factor, the frame rate and the athlete height.');
+  if (vRaw < 6) warnings.push('Very low hand speed. The release may be outside the analysis window, or the throwing arm was hidden.');
+  if (angle < 5 || angle > 55) warnings.push(`A ${angle.toFixed(0)}° release angle is unusual. Film exactly side-on, or adjust the release point on the speed curve.`);
+  if (spiky) warnings.push('The hand-speed peak looked like a tracking glitch, so it was capped. Higher resolution or frame rate will help.');
+  if (visRel < 0.5) warnings.push('The throwing hand was poorly visible at release, so treat this one with extra caution.');
+  if (realFps < 40) warnings.push(`Only ${Math.round(realFps)} frames per second of real time. Motion blur at release lowers accuracy, so 60 fps or slow-mo is better.`);
+  if (hSrc === 'estimate') warnings.push('Feet weren’t visible near release, so release height was estimated from your height.');
+
+  const series = grid.map((t, i) => ({ t: (t - tRel) / opt.slow, v: W.sp[i] }));
+  const trail = grid.map((t, i) => ({ t, x: W.sx[i], y: W.sy[i] }));
+  return {
+    source: 'auto', ctx, vRaw, angle, h: hgt, hSrc, q, measRel, warnings, series, trail, rel, tRel,
+    side, ppm, realFps, scaleSrc: ctx.scaleSrc, relPx: { x: relX, y: relY }, vel: { x: vx, y: vy }
+  };
+}
+
+/* =====================================================================
+   MediaPipe pose engine (lazy)
+   ===================================================================== */
+let poseEngine = null, poseKey = null, visionMod = null;
+async function getPose(key) {
+  if (poseEngine && poseKey === key) return poseEngine;
+  if (poseEngine) { try { poseEngine.close(); } catch {} poseEngine = null; }
+  if (!visionMod) visionMod = await import(`${MP_BASE}/vision_bundle.mjs`);
+  const fileset = await visionMod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+  const opts = delegate => ({
+    baseOptions: { modelAssetPath: MODEL_URL(key), delegate },
+    runningMode: 'VIDEO', numPoses: 1,
+    minPoseDetectionConfidence: 0.45, minPosePresenceConfidence: 0.45, minTrackingConfidence: 0.45
+  });
+  try { poseEngine = await visionMod.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
+  catch (e) { console.warn('GPU delegate unavailable, using CPU', e); poseEngine = await visionMod.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
+  poseKey = key; S.mpTs = 0;
+  return poseEngine;
+}
+
+/* =====================================================================
+   Video frame access
+   ===================================================================== */
+const video = $('#video');
+const grabCanvas = document.createElement('canvas');
+const grabCtx = grabCanvas.getContext('2d', { willReadFrequently: false });
+
+// Seek to the middle of a frame slot. Once 'seeked' fires, drawImage returns that frame
+// (verified frame-exact in testing), so no extra wait on the compositor is needed.
+function seekFrame(t) {
+  return new Promise(resolve => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; video.removeEventListener('seeked', fin); resolve(); } };
+    video.addEventListener('seeked', fin);
+    video.currentTime = clamp(t, 0, Math.max(0, S.dur - 1e-3));
+    setTimeout(fin, 3000);
+  });
+}
+
+async function detectFps() {
+  if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return null;
+  const times = [];
+  const rate0 = video.playbackRate;
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      video.pause(); video.playbackRate = rate0;
+      const diffs = []; for (let i = 1; i < times.length; i++) { const d = times[i] - times[i - 1]; if (d > 1e-4) diffs.push(d); }
+      resolve(fpsFromIntervals(diffs));
+    };
+    const cb = (now, meta) => { times.push(meta.mediaTime); if (times.length >= 16) finish(); else video.requestVideoFrameCallback(cb); };
+    video.requestVideoFrameCallback(cb);
+    video.playbackRate = 0.25;
+    video.play().catch(finish);
+    setTimeout(finish, 2600);
+  });
+}
+// The frame rate is the lowest standard rate whose frame period divides every observed
+// interval between presented frames (dropped frames just make an interval a multiple).
+function fpsFromIntervals(diffs) {
+  if (diffs.length < 5) return null;
+  const span = diffs.reduce((a, b) => a + b, 0);
+  for (const f of [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 90, 100, 119.88, 120, 240]) {
+    let e = 0, steps = 0; for (const d of diffs) { const r = d * f, k = Math.round(r); e += k < 1 ? 1 : (r - k) ** 2; steps += k; }
+    const rate = steps / span; // average rate implied by this frame count, checks drift over the whole span
+    if (Math.sqrt(e / diffs.length) < 0.12 && Math.abs(rate - f) / f < 0.015) return snapFps(rate);
+  }
+  const est = pct(diffs, 0.3);
+  let steps = 0; for (const d of diffs) steps += Math.max(1, Math.round(d / est));
+  return snapFps(steps / span);
+}
+function snapFps(f) {
+  if (!Number.isFinite(f) || f <= 0) return null;
+  const common = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 90, 100, 119.88, 120, 240];
+  let best = null, bd = Infinity; for (const c of common) { const d = Math.abs(f - c) / c; if (d < bd) { bd = d; best = c; } }
+  return bd < 0.03 ? best : Math.round(f);
+}
+const currentFps = () => settings.fps === 'auto' ? (S.fpsDetected || 30) : +settings.fps;
+
+/* =====================================================================
+   Analysis pipeline
+   ===================================================================== */
+function setScan(p, title, sub) {
+  const r = $('#scanRing'); r.style.strokeDashoffset = 169.6 * (1 - clamp(p, 0, 1));
+  $('#scanPct').textContent = Math.round(clamp(p, 0, 1) * 100) + '%';
+  if (title) $('#scanTitle').textContent = title;
+  if (sub != null) $('#scanSub').textContent = sub;
+}
+
+const fpCanvas = document.createElement('canvas'); fpCanvas.width = 48; fpCanvas.height = 27;
+const fpCtx = fpCanvas.getContext('2d', { willReadFrequently: true });
+function fingerprint() {
+  fpCtx.drawImage(grabCanvas, 0, 0, fpCanvas.width, fpCanvas.height);
+  const d = fpCtx.getImageData(0, 0, fpCanvas.width, fpCanvas.height).data, out = new Uint8Array(d.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = (d[i * 4] + 2 * d[i * 4 + 1] + d[i * 4 + 2]) >> 2;
+  return out;
+}
+// identical decodes give identical pixels; any real motion or sensor noise breaks this
+const sameFrame = (a, b) => { if (!a || !b) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1) return false; return true; };
+
+async function processFrame(lmk, t, tsStep) {
+  await seekFrame(t);
+  // Timestamps are the seek targets (one per frame slot), so spacing is exactly uniform.
+  grabCtx.drawImage(video, 0, 0, grabCanvas.width, grabCanvas.height);
+  const fp = fingerprint();
+  S.mpTs = Math.round(S.mpTs + Math.max(1, tsStep));
+  let res = null;
+  try { res = lmk.detectForVideo(grabCanvas, S.mpTs); } catch (e) { console.warn(e); }
+  const pts = res && res.landmarks && res.landmarks[0];
+  const f = { t, fp, ok: !!pts, lm: new Float32Array(99) };
+  if (pts) for (let i = 0; i < 33; i++) { f.lm[i * 3] = pts[i].x * S.vw; f.lm[i * 3 + 1] = pts[i].y * S.vh; f.lm[i * 3 + 2] = pts[i].visibility ?? 1; }
+  return f;
+}
+
+function coarsePeak(frames) {
+  const ok = frames.filter(f => f.ok);
+  if (ok.length < 3) return null;
+  // body scale per frame (shoulder to hip), smoothed with a rolling median so a far-away,
+  // jittery detection can't inflate speeds
+  const sc = ok.map(f => Math.max(20, (Math.hypot(lx(f, 11) - lx(f, 23), ly(f, 11) - ly(f, 23)) + Math.hypot(lx(f, 12) - lx(f, 24), ly(f, 12) - ly(f, 24))) / 2));
+  const scS = sc.map((_, i) => median(sc.slice(Math.max(0, i - 4), i + 5)));
+  const rel = (f, w) => [lx(f, w) - (lx(f, 11) + lx(f, 12)) / 2, ly(f, w) - (ly(f, 11) + ly(f, 12)) / 2];
+  const sp = [];
+  for (let i = 1; i < ok.length; i++) {
+    const a = ok[i - 1], b = ok[i], dt = Math.max(b.t - a.t, 1e-3);
+    const [aL, aR, bL, bR] = [rel(a, 15), rel(a, 16), rel(b, 15), rel(b, 16)];
+    const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    // label-swap proof: use whichever pairing of the two hands moves least
+    const same = [d(bL, aL), d(bR, aR)], swap = [d(bL, aR), d(bR, aL)];
+    const m = same[0] + same[1] <= swap[0] + swap[1] ? same : swap;
+    sp.push({ t: (a.t + b.t) / 2, v: Math.max(...m) / dt / scS[i] });
+  }
+  const sm = sp.map((s, i) => ({ t: s.t, v: median(sp.slice(Math.max(0, i - 2), i + 3).map(x => x.v)) }));
+  let best = sm[0]; for (const s of sm) if (s.v > best.v) best = s;
+  return best.t;
+}
+
+async function runAnalysis() {
+  if (S.busy || !S.dur) return;
+  closeManualTools();
+  S.busy = true; document.body.classList.add('busy');
+  const abort = S.abort = { stop: false };
+  $('#scan').hidden = false; $('#analyzeBtn').disabled = true;
+  setScan(0.01, 'Loading pose model', `First run downloads about ${MODEL_MB[settings.model]} MB`);
+  try {
+    try { await video.play(); } catch {}
+    video.pause();
+    let lmk;
+    try { lmk = await getPose(settings.model); }
+    catch (e) { console.error(e); throw new Error('The pose model couldn’t load (are you offline?). You can still measure the throw with Manual tracking.'); }
+    if (abort.stop) throw new Error('cancelled');
+
+    const fps = currentFps(), slow = settings.slowmo, fd = 1 / fps;
+    const maxSide = 960, sc = Math.min(1, maxSide / Math.max(S.vw, S.vh));
+    grabCanvas.width = Math.round(S.vw * sc); grabCanvas.height = Math.round(S.vh * sc);
+    const [a, b] = S.trim;
+    const nAll = Math.floor((b - a) * fps) + 1;
+    const frames = [];
+    let fineA = a, fineB = b;
+    const stepMs = fd / slow * 1000;
+
+    if (nAll > 240) {
+      const step = Math.max(fd, slow / 15);
+      const times = []; for (let t = a; t <= b + 1e-6; t += step) times.push(t);
+      for (let i = 0; i < times.length; i++) {
+        if (abort.stop) throw new Error('cancelled');
+        const f = await processFrame(lmk, times[i], step / slow * 1000);
+        delete f.fp; frames.push(f); drawLive(f);
+        setScan(0.04 + 0.36 * (i + 1) / times.length, 'Scanning for the throw', `${i + 1} / ${times.length} frames`);
+      }
+      fixSwaps(frames);
+      const tp = coarsePeak(frames);
+      if (tp == null) throw new Error('No athlete was detected in this clip. Make sure the whole body is visible.');
+      fineA = Math.max(a, tp - 0.75 * slow); fineB = Math.min(b, tp + 0.45 * slow);
+    }
+    const k0 = Math.max(0, Math.floor(fineA * fps)), k1 = Math.floor(fineB * fps);
+    const fine = [];
+    S.mpTs += 1000;
+    const warm = Math.min(4, k0);
+    const total = k1 - k0 + 1 + warm;
+    let done = 0, lastFp = null;
+    const p0 = nAll > 240 ? 0.4 : 0.04;
+    for (let k = k0 - warm; k <= k1; k++) {
+      if (abort.stop) throw new Error('cancelled');
+      const f = await processFrame(lmk, (k + 0.5) * fd, stepMs);
+      done++;
+      setScan(p0 + (0.96 - p0) * done / total, 'Tracking the release', `Frame ${done} of ${total} at full frame rate`);
+      drawLive(f);
+      if (k < k0) continue;
+      const dup = sameFrame(f.fp, lastFp); lastFp = f.fp; delete f.fp;
+      if (dup) continue; // same picture as the previous slot (frame rate set too high, or a stalled decode)
+      fine.push(f);
+    }
+    if (fine.length < 8) throw new Error('The analysis window is too short. Widen it with the timeline handles.');
+    fixSwaps(fine);
+    const all = [...frames.filter(f => f.t < fine[0].t - 1e-6 || f.t > fine[fine.length - 1].t + 1e-6), ...fine].sort((x, y) => x.t - y.t);
+    S.frames = all; S.fine = fine; S.fineRange = [fine[0].t, fine[fine.length - 1].t];
+    setScan(0.98, 'Computing physics', 'Release speed, angle and flight');
+    await sleep(60);
+    S.kin = computeKinematics(S.fine, S.frames, kinOptions()); // throws with a helpful message on failure
+    S.kin.fileName = S.file?.name || 'Throw';
+    renderResults(true);
+    await seekFrame(S.kin.tRel);
+    S.histId = null; saveToHistory();
+    setScan(1, 'Done', '');
+    toast('Analysis complete', 'good', 2600);
+    setTimeout(() => $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
+  } catch (e) {
+    if (e.message !== 'cancelled') { console.error(e); toast(e.message || 'Analysis failed.', 'bad', 8000); if (/Manual/.test(e.message)) openManual(true); }
+    else toast('Analysis cancelled', 'info', 2000);
+  } finally {
+    S.busy = false; document.body.classList.remove('busy');
+    $('#scan').hidden = true; $('#analyzeBtn').disabled = false;
+    drawOverlay(); updateTimeline();
+  }
+}
+
+function kinOptions() {
+  return {
+    heightM: settings.heightCm / 100, arm: settings.arm, slow: settings.slowmo, fps: currentFps(),
+    relH: settings.relH, relHVal: settings.relHVal,
+    scaleOverride: settings.scale === 'line' && S.manual.ref ? S.manual.ref.ppm : null
+  };
+}
+
+function computeAndRender(fresh) {
+  if (!S.fine.length) return;
+  try {
+    S.kin = computeKinematics(S.fine, S.frames, kinOptions());
+    S.kin.fileName = S.file?.name || 'Throw';
+  } catch (e) { toast(e.message, 'bad', 7000); return; }
+  renderResults(fresh);
+}
+
+function setRelease(idx) {
+  if (!S.kin || S.kin.source !== 'auto') return;
+  S.kin = finishKinematics(S.kin.ctx, idx);
+  S.kin.fileName = S.file?.name || 'Throw';
+  renderResults(false);
+  saveToHistory();
+  seekFrame(S.kin.tRel).then(drawOverlay);
+}
+
+/* =====================================================================
+   Manual tracking
+   ===================================================================== */
+function openManual(force) {
+  const m = S.manual; m.open = force ?? !m.open;
+  $('#manualPanel').hidden = !m.open;
+  if (!m.open) closeManualTools();
+  if (m.open) { updateManualUI(); if (matchMedia('(max-width: 960px)').matches) $('#manualPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+function closeManualTools() { S.manual.tool = null; $('#videoWrap').classList.remove('picking'); $('#pickHint').hidden = true; updateManualUI(); }
+function setManualTool(tool) {
+  const m = S.manual; m.tool = m.tool === tool ? null : tool; m.refDraft = null;
+  $('#videoWrap').classList.toggle('picking', !!m.tool);
+  $('#pickHint').hidden = !m.tool;
+  $('#pickHint').textContent = m.tool === 'track' ? 'Tap the javelin grip. The video steps forward one frame after each tap.' : 'Tap both ends of something with a known length';
+  video.pause(); updateManualUI(); drawOverlay();
+  if (m.tool) $('#videoWrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function updateManualUI() {
+  const m = S.manual;
+  $('#mTrackBtn').classList.toggle('btn-primary', m.tool === 'track'); $('#mTrackBtn').classList.toggle('btn-glass', m.tool !== 'track');
+  $('#mRefBtn').classList.toggle('btn-primary', m.tool === 'ref'); $('#mRefBtn').classList.toggle('btn-glass', m.tool !== 'ref');
+  const box = $('#mPts'); box.innerHTML = '';
+  m.pts.forEach((p, i) => box.appendChild(h('span', 'chip', `#${i + 1} ${p.t.toFixed(3)} s`)));
+  if (!m.pts.length) box.appendChild(h('span', 'hint', 'No points yet.'));
+  $('#mRefUnit').textContent = U.distUnit();
+  $('#mRefStatus').textContent = m.ref ? `Reference: ${U.fmtDist(m.ref.lenM, 2)} = ${Math.round(m.ref.px)} px → ${m.ref.ppm.toFixed(1)} px per metre.` : (S.kin?.ppm ? 'No reference line, so the scale comes from the last pose analysis.' : 'No reference line yet. Draw one, or run Analyze first so the scale can come from your body.');
+}
+function manualTap(px, py) {
+  const m = S.manual;
+  if (m.tool === 'track') {
+    const t = video.currentTime;
+    const ex = m.pts.findIndex(p => Math.abs(p.t - t) < 0.5 / currentFps());
+    if (ex >= 0) m.pts.splice(ex, 1);
+    m.pts.push({ t, x: px, y: py }); m.pts.sort((a, b) => a.t - b.t);
+    updateManualUI(); drawOverlay();
+    stepFrame(1);
+  } else if (m.tool === 'ref') {
+    if (!m.refDraft) { m.refDraft = { x: px, y: py }; drawOverlay(); return; }
+    const a = m.refDraft, b = { x: px, y: py }, pxLen = Math.hypot(b.x - a.x, b.y - a.y);
+    let lenM = U.fromDist(parseFloat($('#mRefLen').value));
+    if (!(lenM > 0.1)) { lenM = settings.heightCm / 100; $('#mRefLen').value = U.dist(lenM).toFixed(2); }
+    m.ref = { a, b, px: pxLen, lenM, ppm: pxLen / lenM }; m.refDraft = null;
+    toast(`Reference set: ${m.ref.ppm.toFixed(1)} px per metre`, 'good', 2500);
+    setManualTool('ref'); // toggle off
+    if (settings.scale === 'line' && S.fine.length) computeAndRender(false);
+  }
+}
+function computeManual() {
+  const m = S.manual;
+  if (m.pts.length < 2) return toast('Tap the javelin in at least 2 frames (3–6 is better).', 'warn');
+  const ppm = m.ref?.ppm || S.kin?.ppm;
+  if (!ppm) return toast('Draw a reference line first, or run Analyze so the scale can come from your body.', 'warn');
+  const slow = settings.slowmo, t0 = m.pts[0].t;
+  const T = m.pts.map(p => (p.t - t0) / slow), X = m.pts.map(p => p.x / ppm), Y = m.pts.map(p => -p.y / ppm + 0.5 * G * ((p.t - t0) / slow) ** 2);
+  const fit = (xs, ys) => { const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxx = 0, sxy = 0; xs.forEach((x, i) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (ys[i] - my); }); const b = sxy / (sxx || 1e-9); return { b, a: my - b * mx }; };
+  const fx = fit(T, X), fy = fit(T, Y);
+  if (!Number.isFinite(fx.b) || T[T.length - 1] <= 0) return toast('Points need to be on different frames.', 'warn');
+  const vRaw = Math.hypot(fx.b, fy.b), angle = Math.atan2(fy.b, Math.abs(fx.b)) * 180 / Math.PI;
+  let hgt, hSrc;
+  if (settings.relH === 'manual') { hgt = settings.relHVal; hSrc = 'manual'; }
+  else if (S.frames.length) {
+    const gys = []; for (const f of S.frames) { if (!f.ok || Math.abs(f.t - t0) > 0.25 * slow) continue; let gy = -Infinity; for (const i of [27, 28, 29, 30, 31, 32]) if (lv(f, i) > VIS_MIN) gy = Math.max(gy, ly(f, i)); if (gy > -Infinity) gys.push(gy); }
+    if (gys.length >= 2) { hgt = clamp((pct(gys, 0.8) - m.pts[0].y) / ppm, 0.9, 3.2); hSrc = 'auto'; } else { hgt = settings.heightCm / 100 * 1.05; hSrc = 'estimate'; }
+  } else { hgt = settings.heightCm / 100 * 1.05; hSrc = 'estimate'; }
+  const realFps = currentFps() * slow;
+  const q = clamp(0.5 + 0.08 * Math.min(m.pts.length - 2, 4) + 0.15 * clamp(Math.log2(realFps / 15) / 4, 0, 1), 0.3, 0.92);
+  const warnings = [];
+  if (vRaw > 38 || vRaw < 5) warnings.push('That speed looks implausible. Check the reference length, the slow-motion factor and the tapped frames.');
+  if (hSrc === 'estimate') warnings.push('Release height was estimated from your height. Set it under Advanced for more accuracy.');
+  S.kin = { source: 'manual', vRaw, angle, h: hgt, hSrc, q, measRel: 0.03 + 0.8 / realFps, warnings, series: null, trail: null, rel: null, tRel: t0,
+    side: settings.arm, ppm, realFps, scaleSrc: m.ref ? 'line' : 'body', relPx: { x: m.pts[0].x, y: m.pts[0].y }, vel: { x: fx.b, y: fy.b }, fileName: S.file?.name || 'Throw' };
+  renderResults(true);
+  S.histId = null; saveToHistory();
+  closeManualTools();
+  setTimeout(() => $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+}
+
+/* =====================================================================
+   Overlay drawing
+   ===================================================================== */
+const overlay = $('#overlay'), octx = overlay.getContext('2d');
+function contentRect() {
+  const w = video.clientWidth, hh = video.clientHeight;
+  if (!S.vw) return { x: 0, y: 0, w, h: hh, s: 1 };
+  const s = Math.min(w / S.vw, hh / S.vh);
+  return { x: (w - S.vw * s) / 2, y: (hh - S.vh * s) / 2, w: S.vw * s, h: S.vh * s, s };
+}
+function sizeOverlay() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = video.clientWidth, hh = video.clientHeight;
+  if (overlay.width !== Math.round(w * dpr) || overlay.height !== Math.round(hh * dpr)) { overlay.width = Math.round(w * dpr); overlay.height = Math.round(hh * dpr); }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function nearestFrame(t) {
+  const F = S.frames; if (!F.length) return null;
+  let lo = 0, hi = F.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (F[mid].t < t) lo = mid; else hi = mid; }
+  return Math.abs(F[lo].t - t) <= Math.abs(F[hi].t - t) ? F[lo] : F[hi];
+}
+function drawSkeleton(f, R, alpha = 1, throwSide) {
+  const P = i => [R.x + lx(f, i) * R.s, R.y + ly(f, i) * R.s];
+  octx.save(); octx.lineCap = 'round'; octx.lineJoin = 'round';
+  const throwSet = throwSide === 'left' ? new Set([11, 13, 15, 19]) : throwSide === 'right' ? new Set([12, 14, 16, 20]) : new Set();
+  for (const [a, b] of BONES) {
+    if (lv(f, a) < VIS_MIN || lv(f, b) < VIS_MIN) continue;
+    const [x1, y1] = P(a), [x2, y2] = P(b);
+    const hot = throwSet.has(a) && throwSet.has(b);
+    octx.strokeStyle = hot ? `rgba(111,231,255,${0.95 * alpha})` : `rgba(255,255,255,${0.6 * alpha})`;
+    octx.lineWidth = hot ? 4 : 2.5; octx.shadowColor = hot ? 'rgba(111,231,255,.9)' : 'rgba(150,170,255,.6)'; octx.shadowBlur = hot ? 14 : 8;
+    octx.beginPath(); octx.moveTo(x1, y1); octx.lineTo(x2, y2); octx.stroke();
+  }
+  octx.shadowBlur = 0;
+  for (let i = 11; i < 33; i++) {
+    if (lv(f, i) < VIS_MIN || (i > 16 && i < 23 && ![19, 20].includes(i))) continue;
+    const [x, y] = P(i); octx.fillStyle = `rgba(255,255,255,${0.9 * alpha})`; octx.beginPath(); octx.arc(x, y, throwSet.has(i) ? 3.6 : 2.6, 0, Math.PI * 2); octx.fill();
+  }
+  if (lv(f, 0) > VIS_MIN) { const [x, y] = P(0); octx.strokeStyle = `rgba(255,255,255,${0.55 * alpha})`; octx.lineWidth = 2; octx.beginPath(); octx.arc(x, y, Math.max(6, 0.2 * Math.hypot(lx(f, 11) - lx(f, 23), ly(f, 11) - ly(f, 23)) * R.s), 0, Math.PI * 2); octx.stroke(); }
+  octx.restore();
+}
+function drawArrow(x1, y1, x2, y2, color) {
+  const a = Math.atan2(y2 - y1, x2 - x1), hl = 14;
+  octx.strokeStyle = color; octx.fillStyle = color; octx.lineWidth = 3.5; octx.lineCap = 'round';
+  octx.beginPath(); octx.moveTo(x1, y1); octx.lineTo(x2 - Math.cos(a) * hl * 0.6, y2 - Math.sin(a) * hl * 0.6); octx.stroke();
+  octx.beginPath(); octx.moveTo(x2, y2); octx.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45)); octx.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); octx.closePath(); octx.fill();
+}
+function pill(x, y, text, color = 'rgba(10,14,28,.78)') {
+  octx.save(); octx.font = '600 13px ' + getComputedStyle(document.body).fontFamily;
+  const w = octx.measureText(text).width + 20, hh = 26;
+  const bx = clamp(x - w / 2, 4, Math.max(4, video.clientWidth - w - 4));
+  octx.fillStyle = color; octx.strokeStyle = 'rgba(255,255,255,.25)'; octx.lineWidth = 1;
+  octx.beginPath(); octx.roundRect ? octx.roundRect(bx, y - hh / 2, w, hh, 13) : octx.rect(bx, y - hh / 2, w, hh); octx.fill(); octx.stroke();
+  octx.fillStyle = '#fff'; octx.textBaseline = 'middle'; octx.fillText(text, bx + 10, y + 1); octx.restore();
+}
+function drawOverlay() {
+  if (!S.vw) return;
+  sizeOverlay();
+  const W = video.clientWidth, H = video.clientHeight;
+  octx.clearRect(0, 0, W, H);
+  const R = contentRect(), t = video.currentTime;
+  const k = S.kin;
+  if (S.frames.length && !S.busy) {
+    const f = nearestFrame(t);
+    const tol = 1.5 / currentFps() * (S.fineRange && t >= S.fineRange[0] && t <= S.fineRange[1] ? 1 : 6);
+    if (f && f.ok && Math.abs(f.t - t) <= tol) drawSkeleton(f, R, 1, k?.side);
+  }
+  if (k && k.trail && !S.busy) {
+    const pts = k.trail.filter(p => p.t <= t + 1e-6);
+    if (pts.length > 1) {
+      octx.save(); octx.lineCap = 'round'; octx.lineJoin = 'round';
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], u = i / pts.length;
+        octx.strokeStyle = `rgba(${Math.round(lerp(111, 255, u))},${Math.round(lerp(231, 179, u))},${Math.round(lerp(255, 107, u))},${0.25 + 0.7 * u})`;
+        octx.lineWidth = 1.5 + 3 * u; octx.beginPath(); octx.moveTo(R.x + a.x * R.s, R.y + a.y * R.s); octx.lineTo(R.x + b.x * R.s, R.y + b.y * R.s); octx.stroke();
+      }
+      octx.restore();
+    }
+  }
+  if (k && !S.busy && t >= k.tRel - 0.5 / currentFps()) {
+    const x = R.x + k.relPx.x * R.s, y = R.y + k.relPx.y * R.s;
+    const len = clamp(R.w * 0.16, 60, 160), ang = Math.atan2(k.vel.y, Math.abs(k.vel.x)), dir = Math.sign(k.vel.x) || 1;
+    octx.save(); octx.shadowColor = 'rgba(255,179,107,.9)'; octx.shadowBlur = 18;
+    drawArrow(x, y, x + Math.cos(ang) * len * dir, y - Math.sin(ang) * len, '#ffb36b');
+    octx.shadowBlur = 0; octx.fillStyle = '#fff'; octx.beginPath(); octx.arc(x, y, 6, 0, Math.PI * 2); octx.fill();
+    octx.strokeStyle = 'rgba(255,179,107,.9)'; octx.lineWidth = 3; octx.beginPath(); octx.arc(x, y, 11, 0, Math.PI * 2); octx.stroke();
+    octx.restore();
+    const v = S.pred ? S.pred.v : k.vRaw;
+    pill(x + Math.cos(ang) * len * dir * 0.6, y - Math.sin(ang) * len * 0.6 - 26, `${U.fmtSpeed(v)} · ${k.angle.toFixed(0)}°`);
+  }
+  // manual tools
+  const m = S.manual;
+  if (m.open) {
+    octx.save();
+    m.pts.forEach((p, i) => {
+      const x = R.x + p.x * R.s, y = R.y + p.y * R.s, here = Math.abs(p.t - t) < 0.5 / currentFps();
+      octx.fillStyle = here ? '#ffb36b' : 'rgba(255,179,107,.55)'; octx.strokeStyle = 'rgba(10,14,28,.9)'; octx.lineWidth = 2;
+      octx.beginPath(); octx.arc(x, y, here ? 7 : 5, 0, Math.PI * 2); octx.fill(); octx.stroke();
+      if (i > 0) { const q = m.pts[i - 1]; octx.strokeStyle = 'rgba(255,179,107,.6)'; octx.setLineDash([4, 4]); octx.beginPath(); octx.moveTo(R.x + q.x * R.s, R.y + q.y * R.s); octx.lineTo(x, y); octx.stroke(); octx.setLineDash([]); }
+    });
+    const drawRef = (a, b) => { octx.strokeStyle = '#6fe7ff'; octx.lineWidth = 2.5; octx.shadowColor = '#6fe7ff'; octx.shadowBlur = 10; octx.beginPath(); octx.moveTo(R.x + a.x * R.s, R.y + a.y * R.s); octx.lineTo(R.x + b.x * R.s, R.y + b.y * R.s); octx.stroke(); octx.shadowBlur = 0; for (const p of [a, b]) { octx.fillStyle = '#fff'; octx.beginPath(); octx.arc(R.x + p.x * R.s, R.y + p.y * R.s, 5, 0, Math.PI * 2); octx.fill(); } };
+    if (m.ref) drawRef(m.ref.a, m.ref.b);
+    if (m.refDraft) { octx.fillStyle = '#6fe7ff'; octx.beginPath(); octx.arc(R.x + m.refDraft.x * R.s, R.y + m.refDraft.y * R.s, 6, 0, Math.PI * 2); octx.fill(); }
+    octx.restore();
+  }
+}
+function drawLive(f) {
+  sizeOverlay();
+  const W = video.clientWidth, H = video.clientHeight; octx.clearRect(0, 0, W, H);
+  if (f.ok) drawSkeleton(f, contentRect(), 1, settings.arm === 'auto' ? null : settings.arm);
+}
+overlay.addEventListener('pointerdown', e => {
+  if (!S.manual.tool) return;
+  const r = overlay.getBoundingClientRect(), R = contentRect();
+  const x = (e.clientX - r.left - R.x) / R.s, y = (e.clientY - r.top - R.y) / R.s;
+  if (x < 0 || y < 0 || x > S.vw || y > S.vh) return;
+  manualTap(x, y);
+});
+
+/* =====================================================================
+   Player, timeline
+   ===================================================================== */
+function stepFrame(n) { video.pause(); const fd = 1 / currentFps(); const k = Math.round(video.currentTime / fd - 0.5) + n; seekFrame((k + 0.5) * fd).then(() => { drawOverlay(); updateTimeline(); }); }
+function updatePlayIcon() { $('#playIco').innerHTML = video.paused ? '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>' : '<rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/>'; $('#playBtn').setAttribute('aria-label', video.paused ? 'Play' : 'Pause'); }
+function updateTimeline() {
+  if (!S.dur) return;
+  const p = t => (clamp(t / S.dur, 0, 1) * 100) + '%';
+  const [a, b] = S.trim;
+  $('#tlA').style.left = p(a); $('#tlB').style.left = p(b);
+  $('#tlRange').style.left = p(a); $('#tlRange').style.width = ((b - a) / S.dur * 100) + '%';
+  $('#tlPlay').style.left = p(video.currentTime);
+  $('#tCur').textContent = fmtTime(video.currentTime);
+  $('#tlALabel').textContent = `Start ${a.toFixed(2)} s`; $('#tlBLabel').textContent = `End ${b.toFixed(2)} s`;
+  const fine = $('#tlFine');
+  if (S.fineRange && S.kin?.source === 'auto') { fine.hidden = false; fine.style.left = p(S.fineRange[0]); fine.style.width = ((S.fineRange[1] - S.fineRange[0]) / S.dur * 100) + '%'; } else fine.hidden = true;
+  const rel = $('#tlRel');
+  if (S.kin) { rel.hidden = false; rel.style.left = p(S.kin.tRel); } else rel.hidden = true;
+  $('#jumpRelBtn').hidden = !S.kin;
+}
+(function timelineInit() {
+  const tl = $('#timeline');
+  const tAt = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * S.dur; };
+  let drag = null;
+  tl.addEventListener('pointerdown', e => {
+    if (!S.dur || S.busy) return;
+    const id = e.target.id;
+    drag = id === 'tlA' ? 'a' : id === 'tlB' ? 'b' : 'seek';
+    tl.setPointerCapture(e.pointerId); move(e);
+  });
+  const move = e => {
+    if (!drag) return;
+    const t = tAt(e), minGap = Math.max(0.2, 12 / currentFps());
+    if (drag === 'a') S.trim[0] = clamp(t, 0, S.trim[1] - minGap);
+    else if (drag === 'b') S.trim[1] = clamp(t, S.trim[0] + minGap, S.dur);
+    if (drag === 'seek') { video.pause(); video.currentTime = t; } else { video.pause(); video.currentTime = drag === 'a' ? S.trim[0] : S.trim[1]; }
+    updateTimeline();
+  };
+  tl.addEventListener('pointermove', move);
+  const end = () => { drag = null; };
+  tl.addEventListener('pointerup', end); tl.addEventListener('pointercancel', end);
+  for (const [id, i] of [['tlA', 0], ['tlB', 1]]) $('#' + id).addEventListener('keydown', e => {
+    const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!d) return; e.preventDefault(); e.stopPropagation();
+    S.trim[i] = clamp(S.trim[i] + d / currentFps() * 5, i ? S.trim[0] + 0.2 : 0, i ? S.dur : S.trim[1] - 0.2); updateTimeline();
+  });
+})();
+
+let rafId = 0;
+function playLoop() {
+  drawOverlay(); updateTimeline();
+  if (!video.paused) {
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(playLoop); else rafId = requestAnimationFrame(playLoop);
+  }
+}
+video.addEventListener('play', () => { updatePlayIcon(); if (!S.busy) playLoop(); });
+video.addEventListener('pause', () => { updatePlayIcon(); drawOverlay(); updateTimeline(); });
+video.addEventListener('seeked', () => { if (!S.busy) { drawOverlay(); updateTimeline(); } });
+video.addEventListener('timeupdate', () => { if (!S.busy) updateTimeline(); });
+$('#playBtn').addEventListener('click', () => { if (S.busy) return; if (video.paused) { if (video.currentTime >= S.trim[1] - 0.01) video.currentTime = S.trim[0]; video.play(); } else video.pause(); });
+$('#prevBtn').addEventListener('click', () => !S.busy && stepFrame(-1));
+$('#nextBtn').addEventListener('click', () => !S.busy && stepFrame(1));
+$('#jumpRelBtn').addEventListener('click', () => { if (S.kin) { video.pause(); seekFrame(S.kin.tRel).then(drawOverlay); } });
+document.addEventListener('keydown', e => {
+  if ($('#workspace').hidden || S.busy || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || !$('#view-analyze').classList.contains('active')) return;
+  if (e.key === ' ') { e.preventDefault(); $('#playBtn').click(); }
+  else if (e.key === 'ArrowLeft' && !e.target.closest?.('.seg,.tl-handle')) { e.preventDefault(); stepFrame(-1); }
+  else if (e.key === 'ArrowRight' && !e.target.closest?.('.seg,.tl-handle')) { e.preventDefault(); stepFrame(1); }
+});
+new ResizeObserver(() => drawOverlay()).observe($('#videoWrap'));
+
+/* =====================================================================
+   Loading a video
+   ===================================================================== */
+async function loadFile(file) {
+  if (!file) return;
+  if (!/^video\//.test(file.type) && !/\.(mov|mp4|m4v|webm|avi|mkv)$/i.test(file.name)) return toast('That doesn’t look like a video file.', 'bad');
+  if (S.busy) { S.abort && (S.abort.stop = true); await sleep(200); }
+  if (S.url) URL.revokeObjectURL(S.url);
+  Object.assign(S, { file, url: URL.createObjectURL(file), frames: [], fine: [], fineRange: null, kin: null, pred: null, histId: null, fpsDetected: null });
+  S.manual.pts = []; S.manual.ref = null; S.manual.refDraft = null;
+  $('#results').hidden = true;
+  video.src = S.url; video.load();
+  await new Promise((res, rej) => {
+    const ok = () => { cleanup(); res(); }, bad = () => { cleanup(); rej(new Error('This video format can’t be decoded by your browser. Try exporting it as H.264 MP4.')); };
+    const cleanup = () => { video.removeEventListener('loadedmetadata', ok); video.removeEventListener('error', bad); };
+    video.addEventListener('loadedmetadata', ok); video.addEventListener('error', bad);
+  }).catch(e => { toast(e.message, 'bad', 7000); throw e; });
+  S.dur = video.duration; S.vw = video.videoWidth; S.vh = video.videoHeight;
+  if (!Number.isFinite(S.dur) || S.dur <= 0) { toast('Could not read the video length.', 'bad'); return; }
+  S.trim = [0, S.dur];
+  $('#hero').hidden = true; $('#dropzone').hidden = true; $('#workspace').hidden = false;
+  $('#fileName').textContent = file.name; $('#fileName').title = file.name;
+  $('#metaRes').textContent = `${S.vw}×${S.vh}`;
+  $('#tDur').textContent = fmtTime(S.dur);
+  $('#metaFps').innerHTML = '<span class="dot"></span>detecting fps…';
+  refreshSegs(); updateTimeline(); drawOverlay();
+  const f = await detectFps();
+  S.fpsDetected = f;
+  await seekFrame(0);
+  updateFpsChip(); updateTimeline(); drawOverlay();
+  $('#workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function updateFpsChip() {
+  const auto = settings.fps === 'auto';
+  const f = currentFps();
+  $('#metaFps').innerHTML = '';
+  $('#metaFps').appendChild(h('span', 'dot')); $('#metaFps').append(`${(+f).toFixed(f % 1 ? 2 : 0)} fps${auto ? (S.fpsDetected ? ' · detected' : ' · assumed') : ''}${settings.slowmo > 1 ? ` · ${settings.slowmo}× slow-mo` : ''}`);
+  $('#metaFps').className = 'chip ' + (auto && !S.fpsDetected ? 'warn' : 'good');
+  const opt = $('#fpsSel option[value="auto"]'); opt.textContent = S.fpsDetected ? `Auto (${S.fpsDetected})` : 'Auto';
+}
+const dz = $('#dropzone');
+['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+dz.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f) loadFile(f).catch(() => {}); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f && $('#view-analyze').classList.contains('active')) loadFile(f).catch(() => {}); });
+$('#fileInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(f).catch(() => {}); });
+$('#replaceBtn').addEventListener('click', () => $('#fileInput').click());
+$('#analyzeBtn').addEventListener('click', runAnalysis);
+$('#cancelBtn').addEventListener('click', () => { if (S.abort) S.abort.stop = true; });
+
+/* =====================================================================
+   Results rendering
+   ===================================================================== */
+function animateNum(node, to, dec = 1, dur = 1100) {
+  const from = parseFloat(node.dataset.v || '0') || 0; node.dataset.v = to;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = to.toFixed(dec); return; }
+  const t0 = performance.now();
+  const tick = now => { const u = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - u, 4); node.textContent = lerp(from, to, e).toFixed(dec); if (u < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+
+function renderResults(fresh) {
+  const k = S.kin; if (!k) return;
+  S.model = buildModel();
+  const p = S.pred = predict(k, S.model);
+  $('#results').hidden = false;
+  if (fresh) $$('#results .fade-up').forEach(n => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
+
+  $('#resSource').innerHTML = `<span class="dot"></span>${k.source === 'auto' ? `Auto-tracked · ${k.side} arm` : 'Manual tracking'}`;
+  $('#resCal').className = 'chip ' + (p.calibrated ? 'good' : 'warn');
+  $('#resCal').innerHTML = `<span class="dot"></span>${p.calibrated ? `Calibrated · ${S.model.n} proven throw${S.model.n > 1 ? 's' : ''}` : 'Uncalibrated · physics only'}`;
+
+  const wbox = $('#warnings'); wbox.innerHTML = '';
+  k.warnings.forEach(w => { const r = h('div', 'warn-row'); r.innerHTML = ICONS.warn; r.appendChild(h('span', '', w)); wbox.appendChild(r); });
+
+  animateNum($('#vSpeed'), U.speed(p.v), 1);
+  $('#uSpeed').textContent = U.speedUnit();
+  $('#sSpeed').textContent = `${U.speedAlt(p.v)} · ±${U.speed(p.vSd).toFixed(1)} ${U.speedUnit()}`;
+  const what = k.source === 'auto' ? 'hand speed' : 'javelin speed';
+  $('#fSpeed').textContent = p.calibrated
+    ? `Tracked ${what} ${U.fmtSpeed(k.vRaw)}, corrected ×${p.factor.toFixed(3)} by your calibration.`
+    : k.source === 'auto' ? `Peak hand speed at release, tracked at ${Math.round(k.realFps)} frames per real second.` : `Javelin speed from ${S.manual.pts.length} tapped frames at ${Math.round(k.realFps)} frames per real second.`;
+
+  animateNum($('#vDist'), U.dist(p.d), 1);
+  $('#uDist').textContent = U.distUnit();
+  const span = Math.max(p.dHi * 1.25, 10), lo = p.dLo / span * 100, hi = p.dHi / span * 100;
+  $('#rbFill').style.left = lo + '%'; $('#rbFill').style.width = (hi - lo) + '%'; $('#rbMark').style.left = (p.d / span * 100) + '%';
+  $('#rbLo').textContent = U.fmtDist(p.dLo); $('#rbHi').textContent = U.fmtDist(p.dHi);
+  $('#fDist').textContent = p.calibrated ? `Learned from ${S.model.n} proven throw${S.model.n > 1 ? 's' : ''}${S.model.rmse != null ? ` (typical error ±${U.fmtDist(S.model.rmse)})` : ''}.` : 'Ideal ballistic flight. Add proven throws so the model learns your real-world flight.';
+
+  animateNum($('#vAngle'), k.angle, 0);
+  drawGauge(k.angle);
+  animateNum($('#vHeight'), U.dist(k.h), 2);
+  $('#uHeight').textContent = U.distUnit();
+  $('#fHeight').textContent = k.hSrc === 'auto' ? 'Hand above the ground at release' : k.hSrc === 'manual' ? 'Set manually under Advanced' : 'Estimated from your height';
+
+  animateNum($('#vConf'), p.conf * 100, 0, 1300);
+  requestAnimationFrame(() => { $('#confArc').style.strokeDashoffset = 194.8 * (1 - p.conf); });
+  $('#fConf').textContent = p.conf > 0.75 ? 'Strong measurement' : p.conf > 0.5 ? 'Good. Calibration will tighten it.' : 'Rough estimate. Add proven throws and film at higher fps.';
+
+  drawFlight(p, fresh);
+  drawSpeedChart();
+  renderInsights(k, p);
+  $('#actualUnit').textContent = U.distUnit();
+  if (S.pendingCalib) { $('#calibAdd').classList.remove('pulse'); void $('#calibAdd').offsetWidth; $('#calibAdd').classList.add('pulse'); }
+  updateTimeline(); drawOverlay();
+}
+
+function drawGauge(angle) {
+  const g = $('#angleGauge'); g.innerHTML = '';
+  const cx = 14, cy = 84, r = 72, a2p = a => [cx + r * Math.cos(-a * Math.PI / 180), cy + r * Math.sin(-a * Math.PI / 180)];
+  const arc = (a0, a1, rr = r) => { const p0 = [cx + rr * Math.cos(-a0 * Math.PI / 180), cy + rr * Math.sin(-a0 * Math.PI / 180)], p1 = [cx + rr * Math.cos(-a1 * Math.PI / 180), cy + rr * Math.sin(-a1 * Math.PI / 180)]; return `M${p0[0]},${p0[1]} A${rr},${rr} 0 0 0 ${p1[0]},${p1[1]}`; };
+  el('path', { d: arc(0, 90), stroke: 'rgba(255,255,255,.1)', 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' }, g);
+  el('path', { d: arc(32, 36), stroke: 'rgba(94,230,168,.85)', 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' }, g);
+  const a = clamp(angle, 0, 90), [px, py] = a2p(a);
+  el('line', { x1: cx, y1: cy, x2: px, y2: py, stroke: '#fff', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, g);
+  el('circle', { cx: px, cy: py, r: 5, fill: '#fff', stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+  el('line', { x1: cx - 6, y1: cy, x2: cx + r + 10, y2: cy, stroke: 'rgba(255,255,255,.25)', 'stroke-width': 1 }, g);
+  const t = el('text', { x: cx + r + 9, y: cy + 4, fill: 'rgba(226,233,255,.44)', 'font-size': 10 }, g); t.textContent = '0°';
+  const t3 = el('text', { x: cx - 4, y: cy - r - 2, fill: 'rgba(226,233,255,.44)', 'font-size': 10 }, g); t3.textContent = '90°';
+  const lab = [cx + (r + 9) * Math.cos(-34 * Math.PI / 180), cy + (r + 9) * Math.sin(-34 * Math.PI / 180)];
+  const t2 = el('text', { x: lab[0], y: lab[1], fill: 'rgba(226,233,255,.68)', 'font-size': 10 }, g); t2.textContent = 'elite 32–36°';
+}
+
+/* ---------- Flight visual ---------- */
+function niceStep(range, target) { const raw = range / target, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p; return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p; }
+function drawFlight(p, animate) {
+  const svg = $('#flightSvg'); svg.innerHTML = '';
+  const Wd = Math.max(320, svg.clientWidth || 900), Ht = Wd < 560 ? 240 : 300;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${Ht}`);
+  const padL = 26, padR = 26, padT = 34, padB = 46;
+  const best = historyList.reduce((m, x) => x.d > m ? x.d : m, 0);
+  const maxX = Math.max(p.dHi * 1.08, best * 1.05, 20);
+  const b = ballistic(p.v, p.ang, p.h);
+  const sx = (Wd - padL - padR) / maxX;
+  const sy = Math.min(sx, (Ht - padT - padB) / Math.max(b.apex, 1));
+  const X = x => padL + x * sx, Y = y => Ht - padB - y * sy;
+  const defs = el('defs', {}, svg);
+  const lg = el('linearGradient', { id: 'arcG', x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#6fe7ff' }, lg); el('stop', { offset: .55, 'stop-color': '#a99bff' }, lg); el('stop', { offset: 1, 'stop-color': '#ffb36b' }, lg);
+  const gg = el('linearGradient', { id: 'grassG', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': 'rgba(94,230,168,.22)' }, gg); el('stop', { offset: 1, 'stop-color': 'rgba(94,230,168,0)' }, gg);
+  // ground band + ticks
+  el('rect', { x: padL, y: Y(0), width: Wd - padL - padR, height: padB - 6, fill: 'url(#grassG)', rx: 6 }, svg);
+  el('line', { x1: padL, y1: Y(0), x2: Wd - padR, y2: Y(0), stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1 }, svg);
+  const unitMax = U.dist(maxX), step = niceStep(unitMax, Wd < 560 ? 4 : 8);
+  for (let u = step; u < unitMax; u += step) {
+    const x = X(U.fromDist(u));
+    el('line', { x1: x, y1: Y(0), x2: x, y2: Y(0) + 6, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1 }, svg);
+    el('line', { x1: x, y1: padT - 10, x2: x, y2: Y(0), stroke: 'rgba(255,255,255,.05)', 'stroke-width': 1 }, svg);
+    const t = el('text', { x, y: Y(0) + 22, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle' }, svg); t.textContent = `${u}${U.distUnit() === 'm' ? ' m' : ' ft'}`;
+  }
+  // landing zone
+  const zg = el('linearGradient', { id: 'zoneG', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': 'rgba(255,179,107,0)' }, zg); el('stop', { offset: 1, 'stop-color': 'rgba(255,179,107,.22)' }, zg);
+  el('rect', { x: X(p.dLo), y: padT - 10, width: Math.max(2, X(p.dHi) - X(p.dLo)), height: Y(0) - padT + 10, fill: 'url(#zoneG)', rx: 8 }, svg);
+  const zl = el('text', { x: (X(p.dLo) + X(p.dHi)) / 2, y: Y(0) + 36, fill: 'rgba(226,233,255,.44)', 'font-size': 10.5, 'text-anchor': 'middle' }, svg); zl.textContent = 'likely landing zone';
+  el('line', { x1: X(p.dLo), y1: Y(0) - 10, x2: X(p.dLo), y2: Y(0) + 10, stroke: 'rgba(255,179,107,.6)', 'stroke-width': 1.5 }, svg);
+  el('line', { x1: X(p.dHi), y1: Y(0) - 10, x2: X(p.dHi), y2: Y(0) + 10, stroke: 'rgba(255,179,107,.6)', 'stroke-width': 1.5 }, svg);
+  // PB reference
+  if (best > 0 && Math.abs(best - p.d) > 0.3) {
+    el('line', { x1: X(best), y1: padT - 4, x2: X(best), y2: Y(0), stroke: 'rgba(226,233,255,.68)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+    const t = el('text', { x: X(best) + (X(best) > Wd - 120 ? -6 : 6), y: padT + 8, fill: 'rgba(226,233,255,.68)', 'font-size': 11, 'text-anchor': X(best) > Wd - 120 ? 'end' : 'start' }, svg); t.textContent = `Best projection ${U.fmtDist(best)}`;
+  }
+  // trajectory
+  const pts = []; for (let i = 0; i <= 80; i++) { const tt = b.t * i / 80; pts.push([X(b.vx * tt), Y(p.h + b.vy * tt - 0.5 * G * tt * tt)]); }
+  const dStr = 'M' + pts.map(q => q.map(n => n.toFixed(1)).join(',')).join(' L');
+  el('path', { d: dStr, stroke: 'url(#arcG)', 'stroke-width': 10, fill: 'none', opacity: .15, 'stroke-linecap': 'round' }, svg);
+  const path = el('path', { d: dStr, stroke: 'url(#arcG)', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }, svg);
+  // release point + athlete marker
+  el('line', { x1: X(0), y1: Y(0), x2: X(0), y2: Y(p.h), stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }, svg);
+  el('circle', { cx: X(0), cy: Y(p.h), r: 5, fill: '#6fe7ff', stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+  // apex label
+  const ta = b.vy / G; if (ta > 0) { const ax = X(b.vx * ta), ay = Y(b.apex); const t = el('text', { x: ax, y: ay - 12, fill: 'rgba(226,233,255,.68)', 'font-size': 11, 'text-anchor': 'middle' }, svg); t.textContent = `Peak ${U.fmtDist(b.apex)}`; }
+  // landing pin
+  const lx_ = X(p.d), ly_ = Y(0);
+  el('circle', { cx: lx_, cy: ly_, r: 6, fill: '#ffb36b', stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+  const lab = el('text', { x: clamp(lx_, 40, Wd - 40), y: ly_ - 16, fill: '#fff', 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle' }, svg); lab.textContent = U.fmtDist(p.d);
+  // javelin glyph flying along the path
+  const jav = el('g', {}, svg);
+  el('line', { x1: -16, y1: 0, x2: 16, y2: 0, stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, jav);
+  el('path', { d: 'M16,0 L10,-2.6 L10,2.6 Z', fill: '#fff' }, jav);
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const L = path.getTotalLength(); path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+    path.getBoundingClientRect(); path.style.transition = 'stroke-dashoffset 1.8s cubic-bezier(.3,.1,.3,1)'; path.style.strokeDashoffset = 0;
+    const mo = el('animateMotion', { begin: 'indefinite', dur: '1.8s', fill: 'freeze', rotate: 'auto', path: dStr, keySplines: '.3 .1 .3 1', calcMode: 'spline', keyTimes: '0;1', keyPoints: '0;1' }, jav);
+    try { mo.beginElement(); } catch {}
+  } else {
+    const end = pts[pts.length - 1], prev = pts[pts.length - 3];
+    jav.setAttribute('transform', `translate(${end[0]},${end[1]}) rotate(${Math.atan2(end[1] - prev[1], end[0] - prev[0]) * 180 / Math.PI})`);
+  }
+  $('#flightNote').textContent = `${U.fmtSpeed(p.v)} at ${p.ang.toFixed(0)}° from ${U.fmtLen(p.h)}${p.calibrated ? ' · calibrated' : ' · ideal flight'}`;
+}
+
+/* ---------- Speed chart ---------- */
+function makeTip(container) { let t = container.querySelector('.tip'); if (!t) { t = h('div', 'tip'); container.appendChild(t); } return t; }
+function drawSpeedChart() {
+  const box = $('#speedChart'); box.innerHTML = '';
+  const k = S.kin;
+  if (!k.series) { const e = h('div', 'empty'); e.innerHTML = ICONS.target; e.appendChild(h('b', '', 'Manual measurement')); e.appendChild(h('span', '', 'The speed curve is available for auto-tracked throws.')); box.appendChild(e); return; }
+  const Wd = Math.max(300, box.clientWidth || 600), Ht = 240, pad = { l: 44, r: 16, t: 18, b: 34 };
+  const svg = el('svg', { viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': 'Throwing hand speed over time' }, box);
+  const factor = S.pred ? S.pred.factor : 1;
+  const data = k.series.map(d => ({ t: d.t, v: U.speed(d.v * factor) }));
+  const t0 = data[0].t, t1 = data[data.length - 1].t;
+  const vmax = Math.max(...data.map(d => d.v)) * 1.12 || 1;
+  const X = t => pad.l + (t - t0) / (t1 - t0 || 1) * (Wd - pad.l - pad.r), Y = v => Ht - pad.b - v / vmax * (Ht - pad.t - pad.b);
+  const ys = niceStep(vmax, 4);
+  for (let v = 0; v <= vmax; v += ys) {
+    el('line', { x1: pad.l, y1: Y(v), x2: Wd - pad.r, y2: Y(v), stroke: 'rgba(255,255,255,.08)', 'stroke-width': 1 }, svg);
+    const t = el('text', { x: pad.l - 8, y: Y(v) + 4, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'end' }, svg); t.textContent = v.toFixed(0);
+  }
+  const unitT = el('text', { x: pad.l - 8, y: pad.t - 6, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'end' }, svg); unitT.textContent = U.speedUnit();
+  const xs = niceStep(t1 - t0, 6);
+  for (let t = Math.ceil(t0 / xs) * xs; t <= t1 + 1e-9; t += xs) {
+    const x = X(t); const lab = el('text', { x, y: Ht - pad.b + 20, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle' }, svg);
+    lab.textContent = Math.abs(t) < 1e-9 ? '0 s' : `${t > 0 ? '+' : ''}${t.toFixed(xs < 0.1 ? 2 : 1)}`;
+  }
+  const line = data.map((d, i) => `${i ? 'L' : 'M'}${X(d.t).toFixed(1)},${Y(d.v).toFixed(1)}`).join(' ');
+  el('path', { d: `${line} L${X(t1)},${Y(0)} L${X(t0)},${Y(0)} Z`, fill: 'rgba(111,231,255,.10)' }, svg);
+  el('path', { d: line, fill: 'none', stroke: '#6fe7ff', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  // release reference line
+  const rv = U.speed(S.pred.v);
+  el('line', { x1: X(0), y1: pad.t, x2: X(0), y2: Y(0), stroke: 'rgba(226,233,255,.68)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+  const rl = el('text', { x: X(0) + (X(0) > Wd - 150 ? -8 : 8), y: pad.t + 10, fill: 'rgba(226,233,255,.68)', 'font-size': 11, 'text-anchor': X(0) > Wd - 150 ? 'end' : 'start' }, svg);
+  rl.textContent = `Release ${rv.toFixed(1)} ${U.speedUnit()}`;
+  el('circle', { cx: X(0), cy: Y(rv), r: 5, fill: '#ffb36b', stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+  // hover layer
+  const cross = el('line', { y1: pad.t, y2: Y(0), stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1, opacity: 0 }, svg);
+  const dot = el('circle', { r: 5, fill: '#6fe7ff', stroke: 'var(--surface)', 'stroke-width': 2, opacity: 0 }, svg);
+  const hit = el('rect', { x: pad.l, y: 0, width: Wd - pad.l - pad.r, height: Ht, fill: 'transparent', style: 'cursor:pointer', tabindex: 0 }, svg);
+  const tip = makeTip(box);
+  const nearest = cx => { const r = svg.getBoundingClientRect(), x = (cx - r.left) * Wd / r.width; let bi = 0, bd = Infinity; data.forEach((d, i) => { const dd = Math.abs(X(d.t) - x); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
+  const show = i => {
+    const d = data[i], r = svg.getBoundingClientRect(), s = r.width / Wd;
+    cross.setAttribute('x1', X(d.t)); cross.setAttribute('x2', X(d.t)); cross.setAttribute('opacity', 1);
+    dot.setAttribute('cx', X(d.t)); dot.setAttribute('cy', Y(d.v)); dot.setAttribute('opacity', 1);
+    tip.innerHTML = ''; const b = h('b'); b.appendChild(h('span', 'key')); b.append(`${d.v.toFixed(1)} ${U.speedUnit()}`); tip.appendChild(b);
+    tip.appendChild(h('span', '', `${d.t >= 0 ? '+' : ''}${d.t.toFixed(3)} s from release · tap to set release`));
+    tip.style.left = X(d.t) * s + 'px'; tip.style.top = Y(d.v) * s + 'px'; tip.classList.add('on');
+  };
+  const hide = () => { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.classList.remove('on'); };
+  let focusI = k.rel;
+  hit.addEventListener('pointermove', e => show(nearest(e.clientX)));
+  hit.addEventListener('pointerleave', hide);
+  hit.addEventListener('click', e => setRelease(nearest(e.clientX)));
+  hit.addEventListener('focus', () => show(focusI));
+  hit.addEventListener('blur', hide);
+  hit.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); focusI = clamp(focusI + (e.key === 'ArrowLeft' ? -1 : 1), 0, data.length - 1); show(focusI); } else if (e.key === 'Enter') setRelease(focusI); });
+  const cap = h('p', 'hint', 'The throwing hand speeds up through the delivery and peaks as the javelin leaves it. The dashed line marks the detected release. If it landed on the wrong moment, tap the curve where the javelin actually left the hand, or trim the timeline closer to the throw and analyze again.');
+  cap.style.margin = '14px 2px 0'; box.appendChild(cap);
+}
+
+/* ---------- Insights ---------- */
+function renderInsights(k, p) {
+  const box = $('#insights'); box.innerHTML = '';
+  const add = (icon, title, text) => { const r = h('div', 'ins'); const i = h('div', 'ii'); i.innerHTML = ICONS[icon]; r.appendChild(i); const t = h('div'); t.appendChild(h('b', '', title)); t.appendChild(h('span', '', text)); r.appendChild(t); box.appendChild(r); return t; };
+  // ladder
+  const sc = LADDER_SCALE[settings.javelin] || 1;
+  const cuts = [17, 21, 24, 27, 30].map(x => x * sc);
+  const t = add('ladder', 'Where your speed sits', `Approximate release speeds for the ${settings.javelin} g javelin, from beginner to world class.`);
+  const lw = h('div', 'ladder');
+  const wrap = h('div', 'ladder-wrap'); const bar = h('div', 'ladder-bar'); for (let i = 0; i < 5; i++) bar.appendChild(h('i')); wrap.appendChild(bar);
+  const vmin = cuts[0] - 5 * sc, vmax = cuts[4] + 1 * sc;
+  const pos = v => { const seg = [vmin, ...cuts.slice(0, 4), vmax]; for (let i = 0; i < 5; i++) if (v <= seg[i + 1]) return (i + clamp((v - seg[i]) / (seg[i + 1] - seg[i]), 0, 1)) * 20; return 100; };
+  const mk = h('div', 'ladder-mark'); mk.style.left = '0%'; wrap.appendChild(mk); requestAnimationFrame(() => requestAnimationFrame(() => { mk.style.left = clamp(pos(p.v), 1, 99) + '%'; }));
+  lw.appendChild(wrap);
+  const labels = h('div', 'ladder-labels'); ['Beginner', 'Developing', 'Club', 'National', 'Elite'].forEach(s => labels.appendChild(h('span', '', s))); lw.appendChild(labels);
+  box.appendChild(lw);
+  // speed sensitivity
+  add('bolt', `+1 ${U.speedUnit()} ≈ +${U.dist(p.dv * (imperial() ? 1 / MS2MPH : 1)).toFixed(1)} ${U.distUnit()}`, `Release speed drives distance. At your speed, every extra ${U.speedUnit()} at release adds about ${U.fmtDist(p.dv * (imperial() ? 1 / MS2MPH : 1))}.`);
+  // angle
+  const a = k.angle;
+  const angTxt = a < 28 ? `Your ${a.toFixed(0)}° release is on the low side. Elite throws usually leave the hand around 32–36°. Ballistically, +5° here would add about ${U.fmtDist(Math.abs(p.da * 5))}.`
+    : a > 40 ? `Your ${a.toFixed(0)}° release is steep. Real javelins tend to stall above about 38°, so the ideal flight shown here may flatter it. Elite throws sit around 32–36°.`
+    : `Your ${a.toFixed(0)}° release is close to the 32–36° window elite throwers use. Focus on speed.`;
+  add('angle', 'Release angle', angTxt);
+  add('up', 'Release height', `Released ${U.fmtLen(k.h)} above the ground. Each extra 10 cm of height is worth about ${U.fmtDist(p.dh * 0.1, 2)}.`);
+  add('film', 'Measurement', k.source === 'auto'
+    ? `${Math.round(k.realFps)} real-time frames/s · scale ${k.scaleSrc === 'line' ? 'from your reference line' : 'from body proportions'} · ${k.ppm.toFixed(0)} px per metre.`
+    : `${S.manual.pts.length} tapped frames · ${k.scaleSrc === 'line' ? 'reference-line scale' : 'body-proportion scale'} · ${Math.round(k.realFps)} real-time frames/s.`);
+}
+
+/* =====================================================================
+   History & calibration data
+   ===================================================================== */
+function thumbnail() {
+  try {
+    const c = document.createElement('canvas'); const w = 192, hh = Math.round(w * S.vh / S.vw) || 108; c.width = w; c.height = Math.min(hh, 192);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.62);
+  } catch { return null; }
+}
+function saveToHistory() {
+  const k = S.kin, p = S.pred; if (!k || !p) return;
+  const entry = { id: S.histId || uid(), date: Date.now(), name: k.fileName, vRaw: k.vRaw, v: p.v, angle: k.angle, h: k.h, q: k.q, d: p.d, dLo: p.dLo, dHi: p.dHi, conf: p.conf, source: k.source, javelin: settings.javelin };
+  const i = historyList.findIndex(x => x.id === entry.id);
+  if (i >= 0) { entry.thumb = historyList[i].thumb; entry.date = historyList[i].date; historyList[i] = entry; }
+  else { entry.thumb = thumbnail(); historyList.unshift(entry); if (historyList.length > 200) historyList.length = 200; }
+  S.histId = entry.id;
+  store.set('history', historyList);
+  renderHistory();
+}
+$('#addCalibBtn').addEventListener('click', () => {
+  const k = S.kin; if (!k) return;
+  const val = parseFloat($('#actualDist').value);
+  const m = U.fromDist(val);
+  if (!(m > 2 && m < 120)) return toast(`Enter the measured distance in ${imperial() ? 'feet' : 'metres'}.`, 'warn');
+  const s = { id: uid(), date: Date.now(), name: k.fileName, thumb: historyList.find(x => x.id === S.histId)?.thumb || thumbnail(), v: k.vRaw, angle: k.angle, h: k.h, q: k.q, actual: m, source: k.source, javelin: settings.javelin, histId: S.histId };
+  samples.unshift(s); store.set('samples', samples);
+  $('#actualDist').value = '';
+  S.pendingCalib = false; $('#calibBanner').hidden = true;
+  renderResults(false); saveToHistory(); renderCalibration();
+  const mdl = S.model;
+  toast(mdl.n >= 2 && mdl.rmse != null ? `Calibration updated · ${mdl.n} proven throws · typical error ±${U.fmtDist(mdl.rmse)}` : 'Proven throw added. The model now has its first data point.', 'good', 5000);
+});
+
+function thumbEl(src) {
+  if (src) { const img = h('img', 'thumbimg'); img.alt = ''; img.src = src; return img; }
+  const d = h('div', 'thumbimg'); d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20 L18.5 5.5"/><path d="M21 3 L15.6 4.9 L19.1 8.4 Z" fill="currentColor"/></svg>'; return d;
+}
+
+/* ---------- Calibration page ---------- */
+function renderCalibration() {
+  const mdl = buildModel(); S.model = mdl;
+  $('#modelN').textContent = mdl.n;
+  requestAnimationFrame(() => { $('#modelArc').style.strokeDashoffset = 314.16 * (1 - mdl.strength); });
+  $('#modelTitle').textContent = mdl.n === 0 ? 'Physics only' : mdl.n < 3 ? 'Learning' : mdl.n < 8 ? 'Calibrated' : 'Well calibrated';
+  $('#modelDesc').textContent = mdl.n === 0 ? 'Add throws with measured distances to start learning.' : mdl.n < 3 ? 'A few more proven throws will steady the correction.' : 'Predictions now reflect how your throws really fly.';
+  $('#msFactor').textContent = `×${mdl.s.toFixed(3)}`;
+  $('#msFactorS').textContent = mdl.n ? `±${(mdl.sd * 100).toFixed(1)}% uncertainty` : 'prior, no data yet';
+  $('#msErr').textContent = mdl.rmse != null ? `±${U.fmtDist(mdl.rmse)}` : '—';
+  $('#msType').textContent = mdl.type === 'linear' ? 'Linear' : 'Ratio';
+  $('#msTypeS').textContent = mdl.type === 'linear' ? `speed × ${mdl.b.toFixed(2)} ${mdl.a >= 0 ? '+' : '−'} ${Math.abs(mdl.a).toFixed(1)}` : 'speed × factor';
+  $('#msStrength').textContent = `${Math.round(mdl.strength * 100)}%`;
+  const chip = $('#calibChip'); chip.className = 'chip ' + (mdl.n ? 'good' : 'warn');
+  $('#calibChipText').textContent = mdl.n ? `Calibrated · ${mdl.n}` : 'Uncalibrated';
+  drawScatter(mdl);
+  // list
+  const list = $('#sampleList'); list.innerHTML = '';
+  if (!samples.length) {
+    const e = h('div', 'empty'); e.innerHTML = ICONS.target; e.appendChild(h('b', '', 'No proven throws yet'));
+    e.appendChild(h('span', '', 'Analyze a throw whose distance was measured, then add the distance in the report.')); list.appendChild(e); return;
+  }
+  const looById = Object.fromEntries(mdl.loo.map(l => [l.id, l]));
+  for (const s of samples) {
+    const r = h('div', 'row-item');
+    r.appendChild(thumbEl(s.thumb));
+    const main = h('div', 'ri-main'); main.appendChild(h('b', '', s.name || 'Throw'));
+    const meta = h('div', 'meta');
+    const add = (k, v) => { const sp = h('span'); sp.appendChild(h('i', '', k + ' ')); sp.append(v); meta.appendChild(sp); };
+    add('tracked', U.fmtSpeed(s.v)); add('angle', `${(s.angle ?? 0).toFixed(0)}°`); add('height', U.fmtLen(s.h || 0));
+    const l = looById[s.id]; if (l) add('predicted', U.fmtDist(l.pred));
+    add('', new Date(s.date).toLocaleDateString());
+    main.appendChild(meta); r.appendChild(main);
+    const side = h('div', 'ri-side');
+    const big = h('div', 'ri-big', U.fmtDist(s.actual)); big.appendChild(h('small', '', 'measured')); side.appendChild(big);
+    if (l) { const e = l.pred - l.actual; const ch = h('span', 'err', `${e >= 0 ? '+' : '−'}${U.dist(Math.abs(e)).toFixed(1)}`); ch.title = 'Leave-one-out prediction error'; side.appendChild(ch); }
+    const del = h('button', 'icon-btn'); del.type = 'button'; del.innerHTML = ICONS.trash; del.setAttribute('aria-label', 'Remove proven throw');
+    del.addEventListener('click', () => { samples = samples.filter(x => x.id !== s.id); store.set('samples', samples); renderCalibration(); if (S.kin) renderResults(false); toast('Proven throw removed', 'info', 2000); });
+    side.appendChild(del); r.appendChild(side); list.appendChild(r);
+  }
+}
+function drawScatter(mdl) {
+  const box = $('#scatterChart'); box.innerHTML = '';
+  if (mdl.loo.length < 2) {
+    const e = h('div', 'empty'); e.innerHTML = ICONS.target; e.appendChild(h('b', '', mdl.loo.length ? 'One more to go' : 'Nothing to compare yet'));
+    e.appendChild(h('span', '', 'With two or more proven throws, each is predicted using the others and plotted against its real distance.')); box.appendChild(e); return;
+  }
+  const Wd = Math.max(300, box.clientWidth || 500), Ht = 330, pad = { l: 48, r: 18, t: 16, b: 40 };
+  const svg = el('svg', { viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': 'Predicted versus measured distance' }, box);
+  const vals = mdl.loo.flatMap(l => [l.pred, l.actual]).map(U.dist);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const padv = Math.max((hi - lo) * 0.15, 2); lo = Math.max(0, lo - padv); hi += padv;
+  const X = v => pad.l + (v - lo) / (hi - lo) * (Wd - pad.l - pad.r), Y = v => Ht - pad.b - (v - lo) / (hi - lo) * (Ht - pad.t - pad.b);
+  const st = niceStep(hi - lo, 5);
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+    el('line', { x1: pad.l, y1: Y(v), x2: Wd - pad.r, y2: Y(v), stroke: 'rgba(255,255,255,.08)', 'stroke-width': 1 }, svg);
+    const t = el('text', { x: pad.l - 8, y: Y(v) + 4, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'end' }, svg); t.textContent = v.toFixed(0);
+    const t2 = el('text', { x: X(v), y: Ht - pad.b + 18, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle' }, svg); t2.textContent = v.toFixed(0);
+  }
+  const ax = el('text', { x: (pad.l + Wd - pad.r) / 2, y: Ht - 6, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle' }, svg); ax.textContent = `Predicted (${U.distUnit()})`;
+  const ay = el('text', { x: 12, y: pad.t + (Ht - pad.t - pad.b) / 2, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle', transform: `rotate(-90 12 ${pad.t + (Ht - pad.t - pad.b) / 2})` }, svg); ay.textContent = `Measured (${U.distUnit()})`;
+  el('line', { x1: X(lo), y1: Y(lo), x2: X(hi), y2: Y(hi), stroke: 'rgba(226,233,255,.68)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+  const lp = lo + 0.82 * (hi - lo);
+  const pl = el('text', { x: X(lp) + 6, y: Y(lp) + 18, fill: 'rgba(226,233,255,.68)', 'font-size': 11 }, svg); pl.textContent = 'Perfect prediction';
+  const tip = makeTip(box);
+  const byId = Object.fromEntries(samples.map(s => [s.id, s]));
+  mdl.loo.forEach(l => {
+    const cx = X(U.dist(l.pred)), cy = Y(U.dist(l.actual));
+    const g = el('g', { tabindex: 0, style: 'cursor:default' }, svg);
+    el('circle', { cx, cy, r: 14, fill: 'transparent' }, g);
+    const c = el('circle', { cx, cy, r: 5.5, fill: '#6fe7ff', stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+    const show = () => { const r = svg.getBoundingClientRect(), s = r.width / Wd; c.setAttribute('r', 7); tip.innerHTML = ''; const b = h('b'); b.append(`${U.fmtDist(l.actual)} measured`); tip.appendChild(b); tip.appendChild(h('span', '', `${U.fmtDist(l.pred)} predicted · ${byId[l.id]?.name || 'throw'}`)); tip.style.left = cx * s + 'px'; tip.style.top = cy * s + 'px'; tip.classList.add('on'); };
+    const hide = () => { c.setAttribute('r', 5.5); tip.classList.remove('on'); };
+    g.addEventListener('pointerenter', show); g.addEventListener('pointerleave', hide); g.addEventListener('focus', show); g.addEventListener('blur', hide);
+  });
+}
+
+/* ---------- History page ---------- */
+function renderHistory() {
+  const list = $('#histList'); list.innerHTML = '';
+  $('#clearHistBtn').hidden = !historyList.length;
+  if (!historyList.length) {
+    const e = h('div', 'empty'); e.innerHTML = ICONS.film; e.appendChild(h('b', '', 'No throws yet')); e.appendChild(h('span', '', 'Analyze a video and it will show up here.')); list.appendChild(e);
+  } else {
+    const best = Math.max(...historyList.map(x => x.d));
+    for (const x of historyList) {
+      const r = h('div', 'row-item');
+      r.appendChild(thumbEl(x.thumb));
+      const main = h('div', 'ri-main'); main.appendChild(h('b', '', x.name || 'Throw'));
+      const meta = h('div', 'meta');
+      const add = (k, v) => { const sp = h('span'); sp.appendChild(h('i', '', k + ' ')); sp.append(v); meta.appendChild(sp); };
+      add('speed', U.fmtSpeed(x.v)); add('angle', `${x.angle.toFixed(0)}°`); add('confidence', `${Math.round(x.conf * 100)}%`);
+      add('', new Date(x.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }));
+      main.appendChild(meta); r.appendChild(main);
+      const side = h('div', 'ri-side');
+      const big = h('div', 'ri-big', U.fmtDist(x.d)); big.appendChild(h('small', '', x.d === best ? 'best projection' : 'projected')); side.appendChild(big);
+      const del = h('button', 'icon-btn'); del.type = 'button'; del.innerHTML = ICONS.trash; del.setAttribute('aria-label', 'Delete throw');
+      del.addEventListener('click', () => { historyList = historyList.filter(y => y.id !== x.id); store.set('history', historyList); renderHistory(); });
+      side.appendChild(del); r.appendChild(side); list.appendChild(r);
+    }
+  }
+  drawHistChart();
+}
+function drawHistChart() {
+  const box = $('#histChart'); box.innerHTML = '';
+  const measure = settings.histMeasure;
+  $('#histChartTitle').textContent = measure === 'd' ? 'Projected distance' : 'Release speed';
+  const data = [...historyList].reverse().map(x => ({ date: x.date, val: measure === 'd' ? U.dist(x.d) : U.speed(x.v), name: x.name }));
+  if (data.length < 2) { const e = h('div', 'empty'); e.innerHTML = ICONS.ladder; e.appendChild(h('b', '', 'Your progress appears here')); e.appendChild(h('span', '', 'Analyze two or more throws to see the trend.')); box.appendChild(e); return; }
+  const Wd = Math.max(300, box.clientWidth || 800), Ht = 260, pad = { l: 46, r: 20, t: 22, b: 36 };
+  const svg = el('svg', { viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': 'Throw history' }, box);
+  const vals = data.map(d => d.val); let lo = Math.min(...vals), hi = Math.max(...vals); const pv = Math.max((hi - lo) * 0.2, 1); lo = Math.max(0, lo - pv); hi += pv;
+  const X = i => pad.l + i / (data.length - 1) * (Wd - pad.l - pad.r), Y = v => Ht - pad.b - (v - lo) / (hi - lo) * (Ht - pad.t - pad.b);
+  const st = niceStep(hi - lo, 4);
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+    el('line', { x1: pad.l, y1: Y(v), x2: Wd - pad.r, y2: Y(v), stroke: 'rgba(255,255,255,.08)', 'stroke-width': 1 }, svg);
+    const t = el('text', { x: pad.l - 8, y: Y(v) + 4, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'end' }, svg); t.textContent = v.toFixed(st < 1 ? 1 : 0);
+  }
+  const ut = el('text', { x: pad.l - 8, y: pad.t - 8, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'end' }, svg); ut.textContent = measure === 'd' ? U.distUnit() : U.speedUnit();
+  const fmtD = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const every = Math.ceil(data.length / (Wd < 560 ? 4 : 8));
+  data.forEach((d, i) => { if (i % every && i !== data.length - 1) return; const t = el('text', { x: X(i), y: Ht - pad.b + 20, fill: 'rgba(226,233,255,.44)', 'font-size': 11, 'text-anchor': 'middle' }, svg); t.textContent = fmtD(d.date); });
+  const line = data.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(d.val).toFixed(1)}`).join(' ');
+  el('path', { d: `${line} L${X(data.length - 1)},${Ht - pad.b} L${X(0)},${Ht - pad.b} Z`, fill: 'rgba(111,231,255,.10)' }, svg);
+  el('path', { d: line, fill: 'none', stroke: '#6fe7ff', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  let bi = 0; data.forEach((d, i) => { if (d.val > data[bi].val) bi = i; });
+  const bl = el('text', { x: clamp(X(bi), pad.l + 30, Wd - pad.r - 30), y: Y(data[bi].val) - 14, fill: 'rgba(226,233,255,.68)', 'font-size': 11, 'text-anchor': 'middle' }, svg); bl.textContent = `Best ${data[bi].val.toFixed(1)}`;
+  const tip = makeTip(box);
+  data.forEach((d, i) => {
+    const g = el('g', { tabindex: 0 }, svg);
+    el('circle', { cx: X(i), cy: Y(d.val), r: 14, fill: 'transparent' }, g);
+    const c = el('circle', { cx: X(i), cy: Y(d.val), r: i === bi ? 6 : 4.5, fill: i === bi ? '#ffb36b' : '#6fe7ff', stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+    const show = () => { const r = svg.getBoundingClientRect(), s = r.width / Wd; tip.innerHTML = ''; const b = h('b'); b.appendChild(h('span', 'key')); b.append(`${d.val.toFixed(1)} ${measure === 'd' ? U.distUnit() : U.speedUnit()}`); tip.appendChild(b); tip.appendChild(h('span', '', `${new Date(d.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${d.name || ''}`)); tip.style.left = X(i) * s + 'px'; tip.style.top = Y(d.val) * s + 'px'; tip.classList.add('on'); c.setAttribute('r', 7); };
+    const hide = () => { tip.classList.remove('on'); c.setAttribute('r', i === bi ? 6 : 4.5); };
+    g.addEventListener('pointerenter', show); g.addEventListener('pointerleave', hide); g.addEventListener('focus', show); g.addEventListener('blur', hide);
+  });
+}
+$('#clearHistBtn').addEventListener('click', () => { if (!confirm('Delete all saved throws from history? Proven throws used for calibration are kept.')) return; historyList = []; store.set('history', historyList); renderHistory(); });
+
+/* ---------- Export / import ---------- */
+$('#exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ app: 'javelin-lab', version: 1, exported: new Date().toISOString(), settings, samples, history: historyList }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `javelin-lab-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#importBtn').addEventListener('click', () => $('#importInput').click());
+$('#importInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app !== 'javelin-lab') throw new Error();
+    const num = x => typeof x === 'number' && Number.isFinite(x);
+    const okS = (data.samples || []).filter(s => s && num(s.v) && num(s.actual) && num(s.angle) && num(s.h)).map(s => ({ ...s, id: String(s.id || uid()), name: String(s.name || 'Imported throw'), thumb: typeof s.thumb === 'string' && s.thumb.startsWith('data:image/') ? s.thumb : null }));
+    const okH = (data.history || []).filter(x => x && num(x.v) && num(x.d) && num(x.angle)).map(x => ({ ...x, id: String(x.id || uid()), name: String(x.name || 'Imported throw'), conf: num(x.conf) ? x.conf : 0.5, thumb: typeof x.thumb === 'string' && x.thumb.startsWith('data:image/') ? x.thumb : null }));
+    const ids = new Set(samples.map(s => s.id)); let ns = 0; for (const s of okS) if (!ids.has(s.id)) { samples.push(s); ns++; }
+    const hids = new Set(historyList.map(s => s.id)); let nh = 0; for (const x of okH) if (!hids.has(x.id)) { historyList.push(x); nh++; }
+    samples.sort((a, b) => (b.date || 0) - (a.date || 0)); historyList.sort((a, b) => (b.date || 0) - (a.date || 0));
+    store.set('samples', samples); store.set('history', historyList);
+    renderCalibration(); renderHistory(); if (S.kin) renderResults(false);
+    toast(`Imported ${ns} proven throw${ns === 1 ? '' : 's'} and ${nh} history entr${nh === 1 ? 'y' : 'ies'}`, 'good');
+  } catch { toast('That file isn’t a Javelin Lab export.', 'bad'); }
+});
+
+/* =====================================================================
+   Navigation, segmented controls, settings binding
+   ===================================================================== */
+function positionThumb(seg) {
+  const thumb = seg.querySelector('.thumb, .lens'), on = seg.querySelector('[aria-pressed="true"],[aria-selected="true"]');
+  if (!thumb || !on || !on.offsetWidth) return;
+  thumb.style.width = on.offsetWidth + 'px'; thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+function makeSeg(id, get, set) {
+  const seg = $('#' + id);
+  const sync = () => { $$('button', seg).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(get())))); positionThumb(seg); };
+  $$('button', seg).forEach(b => b.addEventListener('click', () => { set(b.dataset.v); sync(); }));
+  new ResizeObserver(() => positionThumb(seg)).observe(seg);
+  sync(); seg._sync = sync; return seg;
+}
+function refreshSegs() { $$('.seg').forEach(s => s._sync ? s._sync() : positionThumb(s)); positionThumb($('#tabbar')); }
+
+function onSettingsChanged(recompute = true) {
+  saveSettings();
+  if (recompute && S.fine.length && !S.busy && S.kin?.source !== 'manual') { computeAndRender(false); saveToHistory(); }
+  else if (recompute && S.kin) { renderResults(false); saveToHistory(); }
+}
+makeSeg('unitSeg', () => settings.units, v => { settings.units = v; saveSettings(); applyUnits(); });
+makeSeg('armSeg', () => settings.arm, v => { settings.arm = v; onSettingsChanged(); });
+makeSeg('slowSeg', () => settings.slowmo, v => { settings.slowmo = +v; updateFpsChip(); if (S.fine.length) toast('Slow-motion factor changed. Analyze again so the frame windows match.', 'info'); saveSettings(); });
+makeSeg('modelSeg', () => settings.model, v => { settings.model = v; saveSettings(); });
+makeSeg('relHSeg', () => settings.relH, v => { settings.relH = v; $('#relHWrap').style.opacity = v === 'manual' ? 1 : .45; $('#relHVal').disabled = v !== 'manual'; onSettingsChanged(); });
+makeSeg('scaleSeg', () => settings.scale, v => {
+  settings.scale = v; $('#scaleHint').textContent = v === 'line' ? 'Scale comes from a reference line you draw in Manual tracking (for example the javelin, or the athlete standing tall).' : 'Scale comes from your body proportions and the height above.';
+  if (v === 'line' && !S.manual.ref) { openManual(true); toast('Draw a reference line on the video, then enter its real length.', 'info'); }
+  onSettingsChanged();
+});
+makeSeg('rateSeg', () => String(video.playbackRate || 1), v => { video.playbackRate = +v; });
+makeSeg('histSeg', () => settings.histMeasure, v => { settings.histMeasure = v; saveSettings(); drawHistChart(); });
+
+function syncHeightInputs() {
+  const cm = settings.heightCm;
+  $('#hCm').value = Math.round(cm);
+  const tin = cm / 2.54; let ft = Math.floor(tin / 12), inch = Math.round((tin - ft * 12) * 2) / 2; if (inch >= 12) { ft++; inch -= 12; }
+  $('#hFt').value = ft; $('#hIn').value = inch;
+  $('#hMetric').hidden = imperial(); $('#hImperial').hidden = !imperial();
+  $('#relHVal').value = U.dist(settings.relHVal).toFixed(2); $('#relHUnit').textContent = U.distUnit();
+  $('#relHWrap').style.opacity = settings.relH === 'manual' ? 1 : .45; $('#relHVal').disabled = settings.relH !== 'manual';
+}
+let hTimer = 0;
+const heightChanged = () => { clearTimeout(hTimer); hTimer = setTimeout(() => onSettingsChanged(), 350); };
+$('#hCm').addEventListener('input', () => { const v = parseFloat($('#hCm').value); if (v >= 120 && v <= 230) { settings.heightCm = v; heightChanged(); } });
+const imperialHeight = () => { const ft = parseFloat($('#hFt').value) || 0, inch = parseFloat($('#hIn').value) || 0; const cm = (ft * 12 + inch) * 2.54; if (cm >= 120 && cm <= 230) { settings.heightCm = cm; heightChanged(); } };
+$('#hFt').addEventListener('input', imperialHeight); $('#hIn').addEventListener('input', imperialHeight);
+$('#relHVal').addEventListener('input', () => { const v = U.fromDist(parseFloat($('#relHVal').value)); if (v >= 0.8 && v <= 3.2) { settings.relHVal = v; heightChanged(); } });
+$('#javSel').value = settings.javelin;
+$('#javSel').addEventListener('change', e => { settings.javelin = e.target.value; saveSettings(); if (S.kin) renderInsights(S.kin, S.pred); });
+$('#fpsSel').value = String(settings.fps);
+$('#fpsSel').addEventListener('change', e => { settings.fps = e.target.value; saveSettings(); updateFpsChip(); if (S.fine.length) toast('Frame rate changed. Analyze again to re-sample the frames.', 'info'); });
+
+$('#manualToggle').addEventListener('click', () => openManual());
+$('#mTrackBtn').addEventListener('click', () => setManualTool('track'));
+$('#mRefBtn').addEventListener('click', () => setManualTool('ref'));
+$('#mClearBtn').addEventListener('click', () => { S.manual.pts = []; S.manual.ref = null; S.manual.refDraft = null; updateManualUI(); drawOverlay(); if (settings.scale === 'line' && S.fine.length) computeAndRender(false); });
+$('#mComputeBtn').addEventListener('click', computeManual);
+$('#mRefPreset').addEventListener('change', e => {
+  const v = e.target.value; e.target.value = '';
+  if (v === 'height') $('#mRefLen').value = U.dist(settings.heightCm / 100).toFixed(2);
+  if (v === 'javelin') $('#mRefLen').value = U.dist(JAV_LEN[settings.javelin]).toFixed(2);
+  if (S.manual.ref) { const lenM = U.fromDist(parseFloat($('#mRefLen').value)); if (lenM > 0.1) { S.manual.ref.lenM = lenM; S.manual.ref.ppm = S.manual.ref.px / lenM; updateManualUI(); if (settings.scale === 'line' && S.fine.length) computeAndRender(false); } }
+});
+$('#mRefLen').addEventListener('change', () => { if (S.manual.ref) { const lenM = U.fromDist(parseFloat($('#mRefLen').value)); if (lenM > 0.1) { S.manual.ref.lenM = lenM; S.manual.ref.ppm = S.manual.ref.px / lenM; updateManualUI(); if (settings.scale === 'line' && S.fine.length) computeAndRender(false); } } });
+
+function applyUnits() {
+  syncHeightInputs();
+  $('#actualUnit').textContent = U.distUnit(); $('#mRefUnit').textContent = U.distUnit();
+  $('#actualDist').placeholder = `Measured distance (${imperial() ? 'feet' : 'metres'})`;
+  if (S.kin) renderResults(false);
+  renderCalibration(); renderHistory(); updateManualUI();
+}
+
+function goto(tab) {
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+  $$('#tabbar button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  positionThumb($('#tabbar'));
+  try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { window.scrollTo(0, 0); }
+  if (tab === 'calibrate') renderCalibration();
+  if (tab === 'history') renderHistory();
+  requestAnimationFrame(refreshSegs);
+  if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+}
+$$('#tabbar button').forEach(b => b.addEventListener('click', () => goto(b.dataset.tab)));
+$$('[data-goto]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goto(a.dataset.goto); }));
+new ResizeObserver(() => positionThumb($('#tabbar'))).observe($('#tabbar'));
+
+$('#addProvenBtn').addEventListener('click', () => {
+  S.pendingCalib = true; $('#calibBanner').hidden = false; goto('analyze');
+  if (S.kin) { $('#calibAdd').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#calibAdd').classList.remove('pulse'); void $('#calibAdd').offsetWidth; $('#calibAdd').classList.add('pulse'); setTimeout(() => $('#actualDist').focus(), 500); }
+  else $('#fileInput').click();
+});
+$('#calibBannerClose').addEventListener('click', () => { S.pendingCalib = false; $('#calibBanner').hidden = true; });
+
+/* pointer-tracked specular highlight on glass */
+document.addEventListener('pointermove', e => {
+  const g = e.target.closest?.('.glass'); if (!g) return;
+  const r = g.getBoundingClientRect();
+  g.style.setProperty('--mx', `${e.clientX - r.left}px`); g.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
+
+
+let resizeT = 0;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.kin && !$('#results').hidden) { drawFlight(S.pred, false); drawSpeedChart(); } if ($('#view-calibrate').classList.contains('active')) drawScatter(S.model || buildModel()); if ($('#view-history').classList.contains('active')) drawHistChart(); refreshSegs(); }, 150); });
+
+/* boot */
+applyUnits();
+const start = location.hash.slice(1);
+goto(['analyze', 'calibrate', 'history', 'guide'].includes(start) ? start : 'analyze');
+
+/* test hook */
+window.JavelinLab = { ballistic, impliedSpeed, buildModel, predict, sgCoeffs, computeKinematics, bodyScale, fitRatio, fitLinear, prepSamples, S, settings,
+  _setSamples(list) { samples = list; store.set('samples', samples); renderCalibration(); },
+  _setHistory(list) { historyList = list; store.set('history', historyList); renderHistory(); },
+  _renderKin(kin) { S.kin = kin; $('#results').hidden = false; renderResults(true); }, seekFrame, video };
+</script>
+</body>
+</html>
