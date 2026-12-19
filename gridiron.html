@@ -83,7 +83,7 @@ b.w{color:var(--good)}b.l{color:var(--bad)}
 /* ---- hub ---- */
 .hubtop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:linear-gradient(90deg,var(--c1),rgba(13,18,32,.95) 70%);border-bottom:3px solid var(--c2);position:sticky;top:0;z-index:2;flex-wrap:wrap}
 .hubtop .ttl{display:flex;align-items:center;gap:12px}
-.hubtop .ab{font-family:Impact,sans-serif;font-size:2.2em;color:var(--c2);text-shadow:0 2px 0 #000}
+.hubtop .ab{font-family:Impact,sans-serif;font-size:2.2em;color:var(--c2);text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6)}
 .hubtop b{font-size:1.2em;display:block;text-shadow:0 1px 2px #000}
 .hubtop small{color:#dde}
 .hubbody{display:flex;gap:16px;padding:16px;align-items:flex-start}
@@ -345,7 +345,9 @@ const TEAMS = NFL_TEAMS.map((t, i) => {
   const team = { i, ab: t.ab, city: t.city, name: t.name, full: t.city + ' ' + t.name, c1: t.c1, c2: t.c2, conf: t.conf, div: t.div, players };
   team.helmet = t.c1;
   // jersey contrast fix-ups
-  team.trim = colorDist(t.c1, t.c2) < 90 ? (luminance(t.c1) > 0.5 ? '#111111' : '#ffffff') : t.c2;
+  // secondary color only if it reads clearly against the primary; otherwise white/black
+  const l1 = luminance(t.c1), l2 = luminance(t.c2);
+  team.trim = Math.abs(l1 - l2) < 0.28 || colorDist(t.c1, t.c2) < 90 ? (l1 > 0.55 ? '#111111' : '#ffffff') : t.c2;
   team.byId = Object.fromEntries(players.map(p => [p.id, p]));
   return team;
 });
@@ -2278,12 +2280,12 @@ function updateCamera(play, dt, M) {
 }
 function drawRoutes(play) {
   const g = RND.g, ppy = RND.ppy;
-  g.lineWidth = 1;
+  g.lineWidth = Math.max(1.5, ppy * 0.18);
   for (const e of play.ents) {
     if (e.team !== 0) continue;
     const idx = play.receivers.indexOf(e);
     const col = idx >= 0 ? ICON_COLS[idx] : '#ffffff';
-    g.strokeStyle = col + 'aa'; g.setLineDash([2, 2]);
+    g.strokeStyle = col + 'e6'; g.setLineDash([4, 3]);
     g.beginPath();
     let [sx, sy] = w2s(e.x, e.y); g.moveTo(sx, sy);
     if (e.assign.type === 'route') {
@@ -2445,7 +2447,7 @@ function drawHUD(M, play, dt) {
       h.globalAlpha = 1;
     }
     // receiver icons
-    if (play.o.user === 'off' && play.call.type === 'pass' && play.ball.holder === play.qb && !play.thrown) {
+    if (play.o.user === 'off' && play.call.type === 'pass' && (play.phase === 'pre' || (play.ball.holder === play.qb && !play.thrown))) {
       play.receivers.forEach((r, i) => {
         if (i > 4 || r.assign.type !== 'route') return;
         const [hx, hy] = w2hud(r.x, r.y);
